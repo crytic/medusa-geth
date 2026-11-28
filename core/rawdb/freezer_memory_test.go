@@ -19,8 +19,8 @@ package rawdb
 import (
 	"testing"
 
-	"github.com/crytic/medusa-geth/core/rawdb/ancienttest"
-	"github.com/crytic/medusa-geth/ethdb"
+	"github.com/ethereum/go-ethereum/core/rawdb/ancienttest"
+	"github.com/ethereum/go-ethereum/ethdb"
 )
 
 func TestMemoryFreezer(t *testing.T) {

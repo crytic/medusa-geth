@@ -22,7 +22,7 @@ import (
 	"errors"
 	"net"
 
-	"github.com/crytic/medusa-geth/metrics"
+	"github.com/ethereum/go-ethereum/metrics"
 )
 
 const (

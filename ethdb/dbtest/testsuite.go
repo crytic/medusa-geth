@@ -24,7 +24,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/crytic/medusa-geth/ethdb"
+	"github.com/ethereum/go-ethereum/ethdb"
 )
 
 // TestDatabaseSuite runs a suite of tests against a KeyValueStore database

@@ -19,11 +19,11 @@ package vm
 import (
 	"errors"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/common/math"
-	"github.com/crytic/medusa-geth/core/tracing"
-	"github.com/crytic/medusa-geth/core/types"
-	"github.com/crytic/medusa-geth/params"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common/math"
+	"github.com/ethereum/go-ethereum/core/tracing"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/params"
 )
 
 func makeGasSStoreFunc(clearingRefund uint64) gasFunc {

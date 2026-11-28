@@ -23,8 +23,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/ethdb"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/ethdb"
 )
 
 var (

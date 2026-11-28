@@ -26,8 +26,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/crytic/medusa-geth/p2p/enr"
-	"github.com/crytic/medusa-geth/rlp"
+	"github.com/ethereum/go-ethereum/p2p/enr"
+	"github.com/ethereum/go-ethereum/rlp"
 	"github.com/syndtr/goleveldb/leveldb"
 	"github.com/syndtr/goleveldb/leveldb/errors"
 	"github.com/syndtr/goleveldb/leveldb/iterator"

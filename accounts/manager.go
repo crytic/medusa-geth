@@ -21,8 +21,8 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/event"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/event"
 )
 
 // managerSubBufferSize determines how many incoming wallet events

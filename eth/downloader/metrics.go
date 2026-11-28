@@ -19,7 +19,7 @@
 package downloader
 
 import (
-	"github.com/crytic/medusa-geth/metrics"
+	"github.com/ethereum/go-ethereum/metrics"
 )
 
 var (

@@ -26,7 +26,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/crytic/medusa-geth/common"
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Type enumerator

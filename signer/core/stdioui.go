@@ -19,9 +19,9 @@ package core
 import (
 	"context"
 
-	"github.com/crytic/medusa-geth/internal/ethapi"
-	"github.com/crytic/medusa-geth/log"
-	"github.com/crytic/medusa-geth/rpc"
+	"github.com/ethereum/go-ethereum/internal/ethapi"
+	"github.com/ethereum/go-ethereum/log"
+	"github.com/ethereum/go-ethereum/rpc"
 )
 
 type StdIOUI struct {

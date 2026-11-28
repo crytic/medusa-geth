@@ -20,8 +20,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/crytic/medusa-geth/common/hexutil"
-	"github.com/crytic/medusa-geth/p2p/enode"
+	"github.com/ethereum/go-ethereum/common/hexutil"
+	"github.com/ethereum/go-ethereum/p2p/enode"
 	"github.com/davecgh/go-spew/spew"
 )
 

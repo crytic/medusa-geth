@@ -22,8 +22,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/crytic/medusa-geth"
-	"github.com/crytic/medusa-geth/common"
+	"github.com/ethereum/go-ethereum"
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestToFilterArg(t *testing.T) {

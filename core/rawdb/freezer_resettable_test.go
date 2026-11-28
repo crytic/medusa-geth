@@ -21,7 +21,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/crytic/medusa-geth/ethdb"
+	"github.com/ethereum/go-ethereum/ethdb"
 )
 
 func TestResetFreezer(t *testing.T) {

@@ -24,7 +24,7 @@ import (
 	"sync"
 
 	gokzg4844 "github.com/crate-crypto/go-kzg-4844"
-	"github.com/crytic/medusa-geth/common/hexutil"
+	"github.com/ethereum/go-ethereum/common/hexutil"
 	ckzg4844 "github.com/ethereum/c-kzg-4844/bindings/go"
 )
 

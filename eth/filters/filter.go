@@ -22,10 +22,10 @@ import (
 	"math/big"
 	"slices"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/core/bloombits"
-	"github.com/crytic/medusa-geth/core/types"
-	"github.com/crytic/medusa-geth/rpc"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/bloombits"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/rpc"
 )
 
 // Filter can be used to retrieve and filter logs.

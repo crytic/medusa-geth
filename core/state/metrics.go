@@ -16,7 +16,7 @@
 
 package state
 
-import "github.com/crytic/medusa-geth/metrics"
+import "github.com/ethereum/go-ethereum/metrics"
 
 var (
 	accountReadMeters        = metrics.NewRegisteredMeter("state/read/accounts", nil)

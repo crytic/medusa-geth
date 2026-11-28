@@ -21,8 +21,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/crytic/medusa-geth/common/mclock"
-	"github.com/crytic/medusa-geth/log"
+	"github.com/ethereum/go-ethereum/common/mclock"
+	"github.com/ethereum/go-ethereum/log"
 )
 
 var (

@@ -19,9 +19,9 @@ package catalyst
 import (
 	"context"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/core"
-	"github.com/crytic/medusa-geth/core/types"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core"
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 // simulatedBeaconAPI provides a RPC API for SimulatedBeacon.

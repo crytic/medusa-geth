@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"math/big"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/common/hexutil"
-	"github.com/crytic/medusa-geth/common/math"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common/hexutil"
+	"github.com/ethereum/go-ethereum/common/math"
 )
 
 var _ = (*callFrameMarshaling)(nil)

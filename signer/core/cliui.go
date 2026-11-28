@@ -25,10 +25,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/crytic/medusa-geth/common/hexutil"
-	"github.com/crytic/medusa-geth/console/prompt"
-	"github.com/crytic/medusa-geth/internal/ethapi"
-	"github.com/crytic/medusa-geth/log"
+	"github.com/ethereum/go-ethereum/common/hexutil"
+	"github.com/ethereum/go-ethereum/console/prompt"
+	"github.com/ethereum/go-ethereum/internal/ethapi"
+	"github.com/ethereum/go-ethereum/log"
 )
 
 type CommandlineUI struct {

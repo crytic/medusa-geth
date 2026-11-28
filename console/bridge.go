@@ -24,10 +24,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/crytic/medusa-geth/common/hexutil"
-	"github.com/crytic/medusa-geth/console/prompt"
-	"github.com/crytic/medusa-geth/internal/jsre"
-	"github.com/crytic/medusa-geth/rpc"
+	"github.com/ethereum/go-ethereum/common/hexutil"
+	"github.com/ethereum/go-ethereum/console/prompt"
+	"github.com/ethereum/go-ethereum/internal/jsre"
+	"github.com/ethereum/go-ethereum/rpc"
 	"github.com/dop251/goja"
 )
 

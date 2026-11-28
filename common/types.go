@@ -29,7 +29,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/crytic/medusa-geth/common/hexutil"
+	"github.com/ethereum/go-ethereum/common/hexutil"
 	"golang.org/x/crypto/sha3"
 )
 

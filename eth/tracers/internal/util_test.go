@@ -19,7 +19,7 @@ package internal
 import (
 	"testing"
 
-	"github.com/crytic/medusa-geth/core/vm"
+	"github.com/ethereum/go-ethereum/core/vm"
 )
 
 func TestMemCopying(t *testing.T) {

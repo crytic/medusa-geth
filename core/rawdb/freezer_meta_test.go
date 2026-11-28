@@ -20,7 +20,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/crytic/medusa-geth/rlp"
+	"github.com/ethereum/go-ethereum/rlp"
 )
 
 func TestReadWriteFreezerTableMeta(t *testing.T) {

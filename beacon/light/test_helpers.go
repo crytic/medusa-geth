@@ -21,10 +21,10 @@ import (
 	"crypto/sha256"
 	mrand "math/rand"
 
-	"github.com/crytic/medusa-geth/beacon/merkle"
-	"github.com/crytic/medusa-geth/beacon/params"
-	"github.com/crytic/medusa-geth/beacon/types"
-	"github.com/crytic/medusa-geth/common"
+	"github.com/ethereum/go-ethereum/beacon/merkle"
+	"github.com/ethereum/go-ethereum/beacon/params"
+	"github.com/ethereum/go-ethereum/beacon/types"
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func GenerateTestCommittee() *types.SerializedSyncCommittee {

@@ -27,7 +27,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/crytic/medusa-geth/common"
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/dop251/goja"
 )
 

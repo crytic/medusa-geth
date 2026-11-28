@@ -21,8 +21,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/crytic/medusa-geth/beacon/types"
-	"github.com/crytic/medusa-geth/log"
+	"github.com/ethereum/go-ethereum/beacon/types"
+	"github.com/ethereum/go-ethereum/log"
 )
 
 // HeadTracker keeps track of the latest validated head and the "prefetch" head

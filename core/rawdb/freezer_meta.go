@@ -22,8 +22,8 @@ import (
 	"math"
 	"os"
 
-	"github.com/crytic/medusa-geth/log"
-	"github.com/crytic/medusa-geth/rlp"
+	"github.com/ethereum/go-ethereum/log"
+	"github.com/ethereum/go-ethereum/rlp"
 )
 
 const (

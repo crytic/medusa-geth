@@ -27,7 +27,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/crytic/medusa-geth/log"
+	"github.com/ethereum/go-ethereum/log"
 	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/gorilla/websocket"
 )

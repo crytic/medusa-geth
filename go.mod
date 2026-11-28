@@ -1,4 +1,4 @@
-module github.com/crytic/medusa-geth
+module github.com/ethereum/go-ethereum
 
 go 1.23.0
 

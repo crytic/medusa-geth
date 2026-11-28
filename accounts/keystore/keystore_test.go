@@ -27,10 +27,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/crytic/medusa-geth/accounts"
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/crypto"
-	"github.com/crytic/medusa-geth/event"
+	"github.com/ethereum/go-ethereum/accounts"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/event"
 )
 
 var testSigData = make([]byte, 32)

@@ -30,7 +30,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/crytic/medusa-geth/internal/reexec"
+	"github.com/ethereum/go-ethereum/internal/reexec"
 )
 
 func runSelf(args ...string) ([]byte, error) {

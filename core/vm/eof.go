@@ -24,7 +24,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/crytic/medusa-geth/params"
+	"github.com/ethereum/go-ethereum/params"
 )
 
 const (

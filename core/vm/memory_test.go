@@ -21,7 +21,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/crytic/medusa-geth/common"
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestMemoryCopy(t *testing.T) {

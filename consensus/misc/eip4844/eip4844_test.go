@@ -21,8 +21,8 @@ import (
 	"math/big"
 	"testing"
 
-	"github.com/crytic/medusa-geth/core/types"
-	"github.com/crytic/medusa-geth/params"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/params"
 )
 
 func TestCalcExcessBlobGas(t *testing.T) {

@@ -21,7 +21,7 @@ import (
 	"net"
 	"net/netip"
 
-	"github.com/crytic/medusa-geth/metrics"
+	"github.com/ethereum/go-ethereum/metrics"
 )
 
 const (

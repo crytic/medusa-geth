@@ -41,7 +41,7 @@ import (
 	"io"
 	"math/big"
 
-	"github.com/crytic/medusa-geth/crypto"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 var (

@@ -20,7 +20,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/crytic/medusa-geth/rlp"
+	"github.com/ethereum/go-ethereum/rlp"
 )
 
 type MyCoolType struct {
