@@ -1,0 +1,10 @@
+# Install on main (the default/control branch) before enabling the Pull app.
+# upstream-release is a raw stable release mirror in this same repository.
+version: "1"
+rules:
+  - base: geth-source
+    upstream: upstream-release
+    mergeMethod: none
+    mergeUnstable: false
+label: upstream-update
+conflictLabel: merge-conflict

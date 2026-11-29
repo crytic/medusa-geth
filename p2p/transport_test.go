@@ -22,9 +22,9 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/davecgh/go-spew/spew"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/p2p/pipes"
-	"github.com/davecgh/go-spew/spew"
 )
 
 func TestProtocolHandshake(t *testing.T) {

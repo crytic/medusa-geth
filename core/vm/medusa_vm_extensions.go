@@ -17,3 +17,8 @@ type ConfigExtensions struct {
 	// deployed. This allows for deterministic deployments of contracts.
 	ContractAddressOverrides map[common.Hash]common.Address
 }
+
+// codeSizeCheckDisabled keeps a nil extension equivalent to upstream defaults.
+func (c Config) codeSizeCheckDisabled() bool {
+	return c.ConfigExtensions != nil && c.OverrideCodeSizeCheck
+}
