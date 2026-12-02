@@ -2,7 +2,7 @@
   "baseline_release": "v1.17.10",
   "baseline_sha": "1df30b18d9ed35ee9d28ffd4648442c2204554ad",
   "medusa_repository": "crytic/medusa",
-  "medusa_sha": "ccb40e7cd6c5384acde170255ec7b77d3ef1f43f",
+  "medusa_sha": "94f561e6d4ccb62ada9b735e87f0fc7e78d9062e",
   "go_version": "1.26.10",
   "solc_version": "0.8.28"
 }

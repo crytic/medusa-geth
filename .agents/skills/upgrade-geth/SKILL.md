@@ -117,7 +117,7 @@ unpublished pin as a deployment dependency.
 
 Run the required build/test/lint/generated-code checks from `AGENTS.md`, plus
 focused fork regressions. The compatibility workflow must pass on Linux, macOS,
-and Windows before publication; local Linux success is not evidence for the
+and Windows before stable publication; local Linux success is not evidence for the
 other platforms. Record compiler versions, executed checks, failures, and skips.
 Remote RPC tests require their external fixtures; report unexecuted cases.
 
@@ -127,6 +127,15 @@ Review the custom delta relative to the selected release and check merge
 ancestry with `git merge-base --is-ancestor`. Update upstream metadata and the
 consumer pin together with required compatibility changes. Format changed files
 and inspect `git diff --check`; leave generated executables out of commits.
+
+When API changes make a companion incompatible with the previous module, publish
+an isolated generated preview branch and pin its immutable commit in the
+companion PR. Verify that its code matches the normalized source candidate,
+restore Medusa's explicit dependency minimums after `go mod tidy`, refresh Go
+checksums and the Nix vendor hash, and run ordinary Medusa CI without any
+replacement using its pinned compiler. Do not leave a companion PR depending
+on an old module merely because replacement-based compatibility checks pass. Preview publication does
+not advance `eth-latest` or satisfy the stable publication gates below.
 
 Only the trusted publication workflow may advance `eth-latest` after checks
 pass for the exact source SHA. It generates the module rewrite and preserves

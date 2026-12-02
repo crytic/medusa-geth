@@ -26,10 +26,12 @@ secrets, change branch rules, or enable unattended merging.
    place hand-maintained changes on either generated branch.
 4. Update `medusa_sha` to an immutable **published** Medusa commit that supports
    this upgrade. The prepared config pins companion commit
-   `ccb40e7cd6c5384acde170255ec7b77d3ef1f43f` on the published Medusa branch
-   `dev/geth-v1.17.10`, executing the latest bundled fork with its regressions. It cannot yet
-   build without the candidate replacement. Future companion pins must also be
-   published before hosted runners can check them out.
+   `94f561e6d4ccb62ada9b735e87f0fc7e78d9062e` on the published Medusa branch
+   `dev/geth-v1.17.10`, executing the latest bundled fork with its regressions.
+   It pins preview module `9d2877b086e5cdac8155d13018ae3436cae81471`, generated
+   from reviewed source `3be3ad91c30db6a29bed8e3b3d7ab6c3e95948f1`, so ordinary
+   Medusa CI downloads a real module without a replacement. Future companion
+   pins must also be published before hosted runners can check them out.
 5. Create a GitHub App installed only on `crytic/medusa-geth` with Contents write
    and Workflows write permissions. The latter is needed to import upstream
    commits containing workflow files. Set repository variable `UPSTREAM_APP_ID`.
@@ -142,6 +144,14 @@ source branch still points at the tested SHA, rejects helper drift, installs the
 tested source tree over an `eth-latest` checkout, rewrites the Go module path,
 commits with the previous publication as parent, and performs a normal push.
 It executes no source-branch scripts and consumes no workflow artifacts.
+
+When an upgrade needs coordinated Medusa API changes, publish a generated
+preview on an isolated branch such as `dev/geth-v1.17.10-module` and pin its
+immutable commit in the companion PR. Verify it matches the normalized source,
+restore explicit dependency minimums after tidying, refresh the Nix vendor hash,
+and require ordinary Medusa CI with no local replacement. This breaks the
+cross-repository review dependency without advancing `eth-latest` or changing
+its trusted publication gates.
 
 After publication, update Medusa's dependency to the resulting `eth-latest` commit
 in its own reviewed PR and run its usual CI. This final dependency bump is not

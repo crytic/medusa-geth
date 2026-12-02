@@ -158,7 +158,9 @@ mutation checks passed locally. No Geth production source changed from the
 previously verified merge; this update changes the consumer and its CI pin.
 
 Draft reviews are [Geth #10](https://github.com/crytic/medusa-geth/pull/10) and
-[Medusa #870](https://github.com/crytic/medusa/pull/870). Hosted platform checks,
-consumer publication and the final Medusa dependency/Nix updates remain pending.
+[Medusa #870](https://github.com/crytic/medusa/pull/870). Hosted checks and
+stable consumer publication remain required before integration. An isolated generated preview module
+`9d2877b086e5cdac8155d13018ae3436cae81471` now supplies the companion's real
+dependency pin so its own CI can run before stable publication.
 The upgrade skill now requires latest-rule activation and review of new execution
 forks on every upstream update.
