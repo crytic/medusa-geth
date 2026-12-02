@@ -11,13 +11,18 @@ the normal case after the initial catch-up.
 The initial target is Geth **v1.17.10**, commit
 `1df30b18d9ed35ee9d28ffd4648442c2204554ad`. The input fork is
 `eth-v1.15.5` at `b162a9edb4bb`, including the April 2026 SetCode cloning fix.
-The Medusa baseline is `b86c3bbafb9e80f7dcb09533006ecb15dbbbdc98`; the prepared
-compatibility pin is `afb63ba132a5b1cbd9139d6a6a10540c859208c6` (publish this
-companion branch before hosted CI can check it out).
+The Medusa baseline is `b86c3bbafb9e80f7dcb09533006ecb15dbbbdc98`. The exact
+published companion revision is pinned in `.github/medusa-upstream.json` and
+reviewed in [Medusa PR #870](https://github.com/crytic/medusa/pull/870).
 This is an upgrade from the Geth March 2025 baseline, not a claim that the fork
-has received no maintenance since then. The compatibility port retains Medusa's
-current Prague execution rules; activating newer protocol rules requires its own
-behavior review and tests.
+has received no maintenance since then.
+
+Medusa must execute the newest named fork implemented by the selected Geth
+release. In v1.17.10 this is Bogota, currently inheriting Amsterdam's execution
+behavior. Each upgrade must activate prerequisite rules, update the block and
+transaction adapters, and verify the resulting Solidity-visible behavior. The
+upgrade skill and downstream regressions enforce this policy; preserving an
+older fork solely to keep existing tests passing is not an accepted upgrade.
 
 ## Branches and automation
 
@@ -140,3 +145,20 @@ Detailed local logs are retained in
 `/home/anish_naik/medusa-upgrade-evidence`. The companion's
 `docs/geth-upgrade.md` records its temporary-module verification commands and
 known baseline failures.
+
+## Latest execution rules verified (2026-12-02)
+
+The published companion `ccb40e7cd6c5384acde170255ec7b77d3ef1f43f` activates
+Bogota and its Amsterdam prerequisites, with state-byte pricing, persistent
+execution/state gas budgets, correct receipt gas, replayable slots, and safe
+transaction rejection. Four compact downstream tests cover these boundaries,
+transient rollback/reset, latest opcodes/precompiles, and creation overrides.
+The full Medusa suite, final chain suite, focused race checks, lint and seven
+mutation checks passed locally. No Geth production source changed from the
+previously verified merge; this update changes the consumer and its CI pin.
+
+Draft reviews are [Geth #10](https://github.com/crytic/medusa-geth/pull/10) and
+[Medusa #870](https://github.com/crytic/medusa/pull/870). Hosted platform checks,
+consumer publication and the final Medusa dependency/Nix updates remain pending.
+The upgrade skill now requires latest-rule activation and review of new execution
+forks on every upstream update.

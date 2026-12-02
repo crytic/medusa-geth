@@ -66,6 +66,28 @@ New combined storage getters need explicit fork-aware implementations and
 regressions for repeated access, writes, snapshots, and transaction boundaries.
 With extensions disabled, ordinary Geth behavior must remain intact.
 
+## Activate the latest execution rules
+
+Medusa follows the newest named execution fork implemented by the selected Geth
+release. Audit the release's fork list, `AllDevChainProtocolChanges`, opcode
+selection and precompiles; a successful API port must not silently keep older
+rules. Complete prerequisite fork activation: in v1.17.10 the dev configuration
+enables Bogota but omits Amsterdam, although Bogota inherits Amsterdam opcodes.
+Keep Medusa's chain ID stable. UBT is an alternate state backend, and BPO entries
+are blob schedules; neither is a reason to enable every timestamp blindly.
+
+Review the block context and transaction adapter whenever rules advance. Supply
+new context fields (for example state-byte cost and slot number), retain block
+gas dimensions across transactions, distinguish charged receipt gas from block
+gas, and preserve context on clone/replay. Adapt automatic transaction budgets
+to the selected rules and handle rejected transactions without corrupting state.
+
+Run Medusa's compact execution regressions for current gas/refund/storage costs,
+latest opcode and precompile activation, transient rollback/reset, and custom
+creation limits. Audit any new execution timestamp caught by the configuration
+regression before accepting an update. Derive new expectations from the pinned
+upstream rules; do not merely replace failing numbers with observed output.
+
 ## Test the actual consumer
 
 Check out the exact configured Medusa commit in a separate directory. Generate
