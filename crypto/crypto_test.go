@@ -26,8 +26,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/common/hexutil"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/common/hexutil"
 )
 
 var testAddrHex = "970e8128ab834e8eac17ab8e3812f010678cf791"
@@ -301,7 +301,7 @@ func TestPythonIntegration(t *testing.T) {
 
 // goos: darwin
 // goarch: arm64
-// pkg: github.com/ethereum/go-ethereum/crypto
+// pkg: github.com/crytic/medusa-geth/crypto
 // cpu: Apple M1 Pro
 // BenchmarkKeccak256Hash
 // BenchmarkKeccak256Hash-8   	  931095	      1270 ns/op	      32 B/op	       1 allocs/op
@@ -317,7 +317,7 @@ func BenchmarkKeccak256Hash(b *testing.B) {
 
 // goos: darwin
 // goarch: arm64
-// pkg: github.com/ethereum/go-ethereum/crypto
+// pkg: github.com/crytic/medusa-geth/crypto
 // cpu: Apple M1 Pro
 // BenchmarkHashData
 // BenchmarkHashData-8   	  793386	      1278 ns/op	      32 B/op	       1 allocs/op

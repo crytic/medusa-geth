@@ -16,7 +16,7 @@
 
 package bintrie
 
-import "github.com/ethereum/go-ethereum/common"
+import "github.com/crytic/medusa-geth/common"
 
 // zero is the zero value for a 32-byte array.
 var zero [32]byte

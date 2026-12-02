@@ -17,8 +17,8 @@
 package downloader
 
 import (
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/eth/ethconfig"
+	"github.com/crytic/medusa-geth/core/types"
+	"github.com/crytic/medusa-geth/eth/ethconfig"
 )
 
 // SyncEventType represents the type of sync event

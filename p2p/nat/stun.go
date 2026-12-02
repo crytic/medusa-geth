@@ -25,7 +25,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ethereum/go-ethereum/log"
+	"github.com/crytic/medusa-geth/log"
 	stunV3 "github.com/pion/stun/v3"
 )
 

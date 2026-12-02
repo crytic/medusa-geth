@@ -19,9 +19,9 @@ package native
 import (
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/tracing"
-	"github.com/ethereum/go-ethereum/eth/tracers"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/core/tracing"
+	"github.com/crytic/medusa-geth/eth/tracers"
 )
 
 // TestMuxForwardsV2StateHooks verifies that the mux tracer fans out the V2

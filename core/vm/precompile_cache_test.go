@@ -30,9 +30,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/common/lru"
-	"github.com/ethereum/go-ethereum/params"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/common/lru"
+	"github.com/crytic/medusa-geth/params"
 )
 
 // allPrecompileSets returns every set a node can run with, labelled by a fork

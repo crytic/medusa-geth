@@ -23,8 +23,8 @@ import (
 	"iter"
 	"math/big"
 
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/rlp"
+	"github.com/crytic/medusa-geth/core/types"
+	"github.com/crytic/medusa-geth/rlp"
 )
 
 // Receipt is the representation of receipts for networking purposes.

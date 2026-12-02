@@ -20,7 +20,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/ethereum/go-ethereum/params"
+	"github.com/crytic/medusa-geth/params"
 )
 
 // GasPool tracks the amount of gas available for transaction execution

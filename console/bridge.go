@@ -25,10 +25,10 @@ import (
 	"time"
 
 	"github.com/dop251/goja"
-	"github.com/ethereum/go-ethereum/common/hexutil"
-	"github.com/ethereum/go-ethereum/console/prompt"
-	"github.com/ethereum/go-ethereum/internal/jsre"
-	"github.com/ethereum/go-ethereum/rpc"
+	"github.com/crytic/medusa-geth/common/hexutil"
+	"github.com/crytic/medusa-geth/console/prompt"
+	"github.com/crytic/medusa-geth/internal/jsre"
+	"github.com/crytic/medusa-geth/rpc"
 )
 
 // bridge is a collection of JavaScript utility methods to bride the .js runtime

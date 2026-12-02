@@ -25,7 +25,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/ethereum/go-ethereum/params"
+	"github.com/crytic/medusa-geth/params"
 )
 
 // This file holds the shape of the generated dispatch: the emitters for one
@@ -41,7 +41,7 @@ const (
 	handlerFile   = "instructions.go"
 	dispatchFunc  = "execUntraced"
 	dispatchName  = "(*EVM)." + dispatchFunc
-	vmPkgPath     = "github.com/ethereum/go-ethereum/core/vm"
+	vmPkgPath     = "github.com/crytic/medusa-geth/core/vm"
 	pgoFile       = "cmd/geth/default.pgo"
 	stackFile     = "stack.go"
 	stackLocal    = "stack" // the dispatch's stack, which a family's body calls into

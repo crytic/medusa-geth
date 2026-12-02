@@ -21,7 +21,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/ethereum/go-ethereum/accounts/abi"
+	"github.com/crytic/medusa-geth/accounts/abi"
 )
 
 // tmplData is the data structure required to fill the binding template.

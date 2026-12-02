@@ -5,7 +5,7 @@ import (
 	"math/big"
 
 	"github.com/consensys/gnark-crypto/ecc/bn254"
-	"github.com/ethereum/go-ethereum/common/bitutil"
+	"github.com/crytic/medusa-geth/common/bitutil"
 )
 
 // G1 is the affine representation of a G1 group element.

@@ -24,12 +24,12 @@ import (
 	mrand "math/rand"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/common/hexutil"
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/crypto"
-	"github.com/ethereum/go-ethereum/rlp"
-	"github.com/ethereum/go-ethereum/trie"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/common/hexutil"
+	"github.com/crytic/medusa-geth/core/types"
+	"github.com/crytic/medusa-geth/crypto"
+	"github.com/crytic/medusa-geth/rlp"
+	"github.com/crytic/medusa-geth/trie"
 )
 
 func TestDeriveSha(t *testing.T) {
@@ -76,7 +76,7 @@ func TestEIP2718DeriveSha(t *testing.T) {
 
 // goos: darwin
 // goarch: arm64
-// pkg: github.com/ethereum/go-ethereum/core/types
+// pkg: github.com/crytic/medusa-geth/core/types
 // cpu: Apple M1 Pro
 // BenchmarkDeriveSha200
 // BenchmarkDeriveSha200/std_trie

@@ -6,11 +6,11 @@ All notable changes to the tracing interface will be documented in this file.
 
 ### Deprecated methods
 
-- `OnCodeChange(addr common.Address, prevCodeHash common.Hash, prevCode []byte, codeHash common.Hash, code []byte)`: This hook is deprecated in favor of `OnCodeChangeV2` which includes a reason parameter ([#32525](https://github.com/ethereum/go-ethereum/pull/32525)).
+- `OnCodeChange(addr common.Address, prevCodeHash common.Hash, prevCode []byte, codeHash common.Hash, code []byte)`: This hook is deprecated in favor of `OnCodeChangeV2` which includes a reason parameter ([#32525](https://github.com/crytic/medusa-geth/pull/32525)).
 
 ### New methods
 
-- `OnCodeChangeV2(addr common.Address, prevCodeHash common.Hash, prevCode []byte, codeHash common.Hash, code []byte, reason CodeChangeReason)`: This hook is called when a code change occurs. It is a successor to `OnCodeChange` with an additional reason parameter ([#32525](https://github.com/ethereum/go-ethereum/pull/32525)).
+- `OnCodeChangeV2(addr common.Address, prevCodeHash common.Hash, prevCode []byte, codeHash common.Hash, code []byte, reason CodeChangeReason)`: This hook is called when a code change occurs. It is a successor to `OnCodeChange` with an additional reason parameter ([#32525](https://github.com/crytic/medusa-geth/pull/32525)).
 
 EIP-8037 splits gas into an execution and a state dimension, so every hook that carried a `uint64` amount has a `V2` successor carrying the `Gas` vector instead. The V1 hooks are **not** deprecated: they keep reporting the execution dimension and fire unchanged across the fork, which is all a tracer that does not care about state gas needs. Registering both variants of a pair is a mistake — only V2 is invoked.
 
@@ -21,7 +21,7 @@ EIP-8037 splits gas into an execution and a state dimension, so every hook that 
 
 ### New types
 
-- `CodeChangeReason` is a new type used to provide a reason for code changes. It includes various reasons such as contract creation, genesis initialization, EIP-7702 authorization, self-destruct, and revert operations ([#32525](https://github.com/ethereum/go-ethereum/pull/32525)).
+- `CodeChangeReason` is a new type used to provide a reason for code changes. It includes various reasons such as contract creation, genesis initialization, EIP-7702 authorization, self-destruct, and revert operations ([#32525](https://github.com/crytic/medusa-geth/pull/32525)).
 - `Gas` is the two-dimensional gas vector introduced by EIP-8037, pairing ordinary execution gas with the state-access dimension. The `State` field is always zero before the fork.
 - `GasChangeHookV2`, `EnterHookV2`, `ExitHookV2`, `OpcodeHookV2` and `FaultHookV2` are the hook signatures of the methods above.
 
@@ -32,14 +32,14 @@ EIP-8037 splits gas into an execution and a state dimension, so every hook that 
 - `GasChangeReason` has a new value `GasChangeTxGasForwarded`, reported when the transaction hands its whole budget to the top-level frame. The receiving side was already reported as `GasChangeCallInitialBalance`, but the giving side was not, leaving a hole in the event stream at the transaction level.
 - `GasChangeReason` has a new value `GasChangeRefundRevertedState`, reported when a reverting frame is refilled the state-gas its rolled back state creations had paid for (EIP-8037). Previously a revert emitted no gas change at all, so the refill was invisible to tracers.
 
-## [v1.15.4](https://github.com/ethereum/go-ethereum/releases/tag/v1.15.4)
+## [v1.15.4](https://github.com/crytic/medusa-geth/releases/tag/v1.15.4)
 
 ### Modified types
 
-- `GasChangeReason` has been extended with auto-generated String() methods for better debugging and logging ([#31234](https://github.com/ethereum/go-ethereum/pull/31234)).
-- `NonceChangeReason` has been extended with auto-generated String() methods for better debugging and logging ([#31234](https://github.com/ethereum/go-ethereum/pull/31234)).
+- `GasChangeReason` has been extended with auto-generated String() methods for better debugging and logging ([#31234](https://github.com/crytic/medusa-geth/pull/31234)).
+- `NonceChangeReason` has been extended with auto-generated String() methods for better debugging and logging ([#31234](https://github.com/crytic/medusa-geth/pull/31234)).
 
-## [v1.15.0](https://github.com/ethereum/go-ethereum/releases/tag/v1.15.0)
+## [v1.15.0](https://github.com/crytic/medusa-geth/releases/tag/v1.15.0)
 
 The tracing interface has been extended with backwards-compatible changes to support more use-cases and simplify tracer code. The most notable change is a state journaling library which emits reverse events when a call is reverted.
 
@@ -63,7 +63,7 @@ The tracing interface has been extended with backwards-compatible changes to sup
 - `VMContext.StateDB` has been extended with the following method:
   - `GetCodeHash(addr common.Address) common.Hash` method used to retrieve the code hash of an account.
 - `BlockEvent` has been modified:
-  - The `TD` (Total Difficulty) field has been removed ([#30744](https://github.com/ethereum/go-ethereum/pull/30744)).
+  - The `TD` (Total Difficulty) field has been removed ([#30744](https://github.com/crytic/medusa-geth/pull/30744)).
 - `BalanceChangeReason` has been extended with the `BalanceChangeRevert` reason. More on that below.
 - `GasChangeReason` has been extended with the following reason:
   - `GasChangeTxDataFloor` is the amount of extra gas the transaction has to pay to reach the minimum gas requirement for the transaction data. This change will always be a negative change.
@@ -91,27 +91,27 @@ The state changes that are covered by the journaling library are:
 - `OnCodeChange`
 - `OnStorageChange`
 
-## [v1.14.12](https://github.com/ethereum/go-ethereum/releases/tag/v1.14.12)
+## [v1.14.12](https://github.com/crytic/medusa-geth/releases/tag/v1.14.12)
 
 This release contains a change in behavior for `OnCodeChange` hook and an extension to the StateDB interface.
 
 ### Modified types
 
 - `VMContext.StateDB` has been extended with the following method:
-  - `GetTransientState(addr common.Address, slot common.Hash) common.Hash` method used to access contract transient storage ([#30531](https://github.com/ethereum/go-ethereum/pull/30531)).
+  - `GetTransientState(addr common.Address, slot common.Hash) common.Hash` method used to access contract transient storage ([#30531](https://github.com/crytic/medusa-geth/pull/30531)).
 
 ### `OnCodeChange` change
 
 The `OnCodeChange` hook is now called when the code of a contract is removed due to a selfdestruct. Previously, no code change was emitted on such occasions.
 
-## [v1.14.10](https://github.com/ethereum/go-ethereum/releases/tag/v1.14.10)
+## [v1.14.10](https://github.com/crytic/medusa-geth/releases/tag/v1.14.10)
 
 ### Modified types
 
 - `OpContext` has been extended with the following method:
-  - `ContractCode() []byte` provides access to the contract bytecode within the OpContext interface ([#30466](https://github.com/ethereum/go-ethereum/pull/30466)).
+  - `ContractCode() []byte` provides access to the contract bytecode within the OpContext interface ([#30466](https://github.com/crytic/medusa-geth/pull/30466)).
 
-## [v1.14.9](https://github.com/ethereum/go-ethereum/releases/tag/v1.14.9)
+## [v1.14.9](https://github.com/crytic/medusa-geth/releases/tag/v1.14.9)
 
 ### Modified types
 
@@ -141,7 +141,7 @@ There have been minor backwards-compatible changes to the tracing interface to e
 
 ## [v1.14.0]
 
-There has been a major breaking change in the tracing interface for custom native tracers. JS and built-in tracers are not affected by this change and tracing API methods may be used as before. This overhaul has been done as part of the new live tracing feature ([#29189](https://github.com/ethereum/go-ethereum/pull/29189)). To learn more about live tracing please refer to the [docs](https://geth.ethereum.org/docs/developers/evm-tracing/live-tracing).
+There has been a major breaking change in the tracing interface for custom native tracers. JS and built-in tracers are not affected by this change and tracing API methods may be used as before. This overhaul has been done as part of the new live tracing feature ([#29189](https://github.com/crytic/medusa-geth/pull/29189)). To learn more about live tracing please refer to the [docs](https://geth.ethereum.org/docs/developers/evm-tracing/live-tracing).
 
 **The `EVMLogger` interface which the tracers implemented has been removed.** It has been replaced by a new struct `tracing.Hooks`. `Hooks` keeps pointers to event listening functions. Internally the EVM will use these function pointers to emit events and can skip an event if the tracer has opted not to implement it. In fact this is the main reason for this change of approach. Another benefit is the ease of adding new hooks in future, and dynamically assigning event receivers.
 
@@ -203,12 +203,12 @@ The hooks `CaptureStart` and `CaptureEnd` have been removed. These hooks signale
 - `CaptureState` -> `OnOpcode(pc uint64, op byte, gas, cost uint64, scope tracing.OpContext, rData []byte, depth int, err error)`. `op` is of type `byte` which can be cast to `vm.OpCode` when necessary. A `*vm.ScopeContext` is not passed anymore. It is replaced by `tracing.OpContext` which offers access to the memory, stack and current contract.
 - `CaptureFault` -> `OnFault(pc uint64, op byte, gas, cost uint64, scope tracing.OpContext, depth int, err error)`. Similar to above.
 
-[unreleased]: https://github.com/ethereum/go-ethereum/compare/v1.16.3...master
-[v1.15.4]: https://github.com/ethereum/go-ethereum/releases/tag/v1.15.4
-[v1.15.0]: https://github.com/ethereum/go-ethereum/releases/tag/v1.15.0
-[v1.14.12]: https://github.com/ethereum/go-ethereum/releases/tag/v1.14.12
-[v1.14.10]: https://github.com/ethereum/go-ethereum/releases/tag/v1.14.10
-[v1.14.9]: https://github.com/ethereum/go-ethereum/releases/tag/v1.14.9
-[v1.14.4]: https://github.com/ethereum/go-ethereum/releases/tag/v1.14.4
-[v1.14.3]: https://github.com/ethereum/go-ethereum/releases/tag/v1.14.3
-[v1.14.0]: https://github.com/ethereum/go-ethereum/releases/tag/v1.14.0
+[unreleased]: https://github.com/crytic/medusa-geth/compare/v1.16.3...master
+[v1.15.4]: https://github.com/crytic/medusa-geth/releases/tag/v1.15.4
+[v1.15.0]: https://github.com/crytic/medusa-geth/releases/tag/v1.15.0
+[v1.14.12]: https://github.com/crytic/medusa-geth/releases/tag/v1.14.12
+[v1.14.10]: https://github.com/crytic/medusa-geth/releases/tag/v1.14.10
+[v1.14.9]: https://github.com/crytic/medusa-geth/releases/tag/v1.14.9
+[v1.14.4]: https://github.com/crytic/medusa-geth/releases/tag/v1.14.4
+[v1.14.3]: https://github.com/crytic/medusa-geth/releases/tag/v1.14.3
+[v1.14.0]: https://github.com/crytic/medusa-geth/releases/tag/v1.14.0

@@ -25,7 +25,7 @@ import (
 	pebblev2 "github.com/cockroachdb/pebble/v2"
 	v2vfs "github.com/cockroachdb/pebble/v2/vfs"
 	v1vfs "github.com/cockroachdb/pebble/vfs"
-	"github.com/ethereum/go-ethereum/log"
+	"github.com/crytic/medusa-geth/log"
 )
 
 // formatMinV2 is the minimum FormatMajorVersion supported by pebble v2.

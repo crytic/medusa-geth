@@ -19,8 +19,8 @@ package downloader
 import (
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/eth/protocols/eth"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/eth/protocols/eth"
 )
 
 // bodyQueue implements typedQueue and is a type adapter between the generic

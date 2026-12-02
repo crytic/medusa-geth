@@ -17,10 +17,10 @@
 package state
 
 import (
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/rawdb"
-	"github.com/ethereum/go-ethereum/trie/bintrie"
-	"github.com/ethereum/go-ethereum/triedb"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/core/rawdb"
+	"github.com/crytic/medusa-geth/trie/bintrie"
+	"github.com/crytic/medusa-geth/triedb"
 )
 
 // UBTDatabase is an implementation of Database interface for Unified Binary Trie.

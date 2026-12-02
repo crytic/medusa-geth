@@ -21,8 +21,8 @@ package crypto
 import (
 	"sync"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto/keccak"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/crypto/keccak"
 )
 
 // NewKeccakState creates a new KeccakState

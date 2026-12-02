@@ -20,10 +20,10 @@ import (
 	"fmt"
 	"math/rand"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/eth/protocols/snap"
-	"github.com/ethereum/go-ethereum/internal/utesting"
-	"github.com/ethereum/go-ethereum/rlp"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/eth/protocols/snap"
+	"github.com/crytic/medusa-geth/internal/utesting"
+	"github.com/crytic/medusa-geth/rlp"
 )
 
 // Snap/2 (EIP-8189) replaces trie node healing with BAL-based state catch-up.

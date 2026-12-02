@@ -17,7 +17,7 @@
 package metrics
 
 import (
-	"github.com/ethereum/go-ethereum/common/lru"
+	"github.com/crytic/medusa-geth/common/lru"
 )
 
 // MeteredCache is an LRU cache exposing hit metrics.

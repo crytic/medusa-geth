@@ -20,10 +20,10 @@ import (
 	"maps"
 	gomath "math"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/common/math"
-	"github.com/ethereum/go-ethereum/params"
-	"github.com/ethereum/go-ethereum/trie/bintrie"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/common/math"
+	"github.com/crytic/medusa-geth/params"
+	"github.com/crytic/medusa-geth/trie/bintrie"
 	"github.com/holiman/uint256"
 )
 

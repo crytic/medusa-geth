@@ -21,7 +21,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
+	"github.com/crytic/medusa-geth/common"
 )
 
 // TestHashedNodeHash tests the Hash method via nodeStore.

@@ -20,7 +20,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/ethereum/go-ethereum/p2p/discover"
+	"github.com/crytic/medusa-geth/p2p/discover"
 	"github.com/urfave/cli/v2"
 )
 

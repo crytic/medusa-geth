@@ -19,7 +19,7 @@ package bintrie
 import (
 	"errors"
 
-	"github.com/ethereum/go-ethereum/common"
+	"github.com/crytic/medusa-geth/common"
 )
 
 func keyToPath(depth int, key []byte) ([]byte, error) {

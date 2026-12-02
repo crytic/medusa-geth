@@ -27,7 +27,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/core/vm"
+	"github.com/crytic/medusa-geth/core/vm"
 	"github.com/google/pprof/profile"
 )
 

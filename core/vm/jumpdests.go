@@ -17,8 +17,8 @@
 package vm
 
 import (
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/metrics"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/metrics"
 )
 
 var jumpDestLocalHitMeter = metrics.NewRegisteredMeter("chain/cache/jumpdest/local/hit", nil)

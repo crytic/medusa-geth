@@ -22,9 +22,9 @@ import (
 	"math/big"
 	"slices"
 
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/internal/era"
-	"github.com/ethereum/go-ethereum/rlp"
+	"github.com/crytic/medusa-geth/core/types"
+	"github.com/crytic/medusa-geth/internal/era"
+	"github.com/crytic/medusa-geth/rlp"
 )
 
 // Iterator wraps RawIterator and returns decoded Era1 entries.

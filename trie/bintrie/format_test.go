@@ -22,9 +22,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/trie"
-	"github.com/ethereum/go-ethereum/trie/trienode"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/trie"
+	"github.com/crytic/medusa-geth/trie/trienode"
 )
 
 // TestRootHashMatchesReadBackHash pins the round-trip invariant: the root

@@ -26,8 +26,8 @@ import (
 	vfsv2 "github.com/cockroachdb/pebble/v2/vfs"
 	"github.com/cockroachdb/pebble/vfs"
 	vfsv1 "github.com/cockroachdb/pebble/vfs"
-	"github.com/ethereum/go-ethereum/ethdb"
-	"github.com/ethereum/go-ethereum/ethdb/dbtest"
+	"github.com/crytic/medusa-geth/ethdb"
+	"github.com/crytic/medusa-geth/ethdb/dbtest"
 )
 
 func TestPebbleDB(t *testing.T) {

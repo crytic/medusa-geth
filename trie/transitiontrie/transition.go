@@ -19,12 +19,12 @@ package transitiontrie
 import (
 	"fmt"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/ethdb"
-	"github.com/ethereum/go-ethereum/trie"
-	"github.com/ethereum/go-ethereum/trie/bintrie"
-	"github.com/ethereum/go-ethereum/trie/trienode"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/core/types"
+	"github.com/crytic/medusa-geth/ethdb"
+	"github.com/crytic/medusa-geth/trie"
+	"github.com/crytic/medusa-geth/trie/bintrie"
+	"github.com/crytic/medusa-geth/trie/trienode"
 )
 
 // TransitionTrie is a trie that implements a façade design pattern, presenting

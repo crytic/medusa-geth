@@ -22,7 +22,7 @@ import (
 	"math/big"
 	"slices"
 
-	"github.com/ethereum/go-ethereum/common"
+	"github.com/crytic/medusa-geth/common"
 	ssz "github.com/ferranbt/fastssz"
 )
 

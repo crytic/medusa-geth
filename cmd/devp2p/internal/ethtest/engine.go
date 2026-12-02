@@ -23,9 +23,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/ethereum/go-ethereum/beacon/engine"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/crytic/medusa-geth/beacon/engine"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/core/types"
 	"github.com/golang-jwt/jwt/v4"
 )
 

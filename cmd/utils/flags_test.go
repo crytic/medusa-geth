@@ -22,7 +22,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/eth/ethconfig"
+	"github.com/crytic/medusa-geth/eth/ethconfig"
 	"github.com/urfave/cli/v2"
 )
 

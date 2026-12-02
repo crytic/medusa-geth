@@ -16,7 +16,7 @@
 
 package bintrie
 
-import "github.com/ethereum/go-ethereum/common"
+import "github.com/crytic/medusa-geth/common"
 
 // storeChunkSize is the number of nodes per chunk in each typed pool.
 const storeChunkSize = 4096

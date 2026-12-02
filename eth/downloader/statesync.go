@@ -19,9 +19,9 @@ package downloader
 import (
 	"sync"
 
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/eth/protocols/snap"
-	"github.com/ethereum/go-ethereum/log"
+	"github.com/crytic/medusa-geth/core/types"
+	"github.com/crytic/medusa-geth/eth/protocols/snap"
+	"github.com/crytic/medusa-geth/log"
 )
 
 // syncState starts downloading state with the given pivot header.

@@ -19,7 +19,7 @@ package core
 import (
 	"testing"
 
-	"github.com/ethereum/go-ethereum/params"
+	"github.com/crytic/medusa-geth/params"
 )
 
 func TestGasPoolAvailable(t *testing.T) {
