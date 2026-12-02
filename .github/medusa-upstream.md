@@ -26,9 +26,10 @@ secrets, change branch rules, or enable unattended merging.
    place hand-maintained changes on either generated branch.
 4. Update `medusa_sha` to an immutable **published** Medusa commit that supports
    this upgrade. The prepared config pins companion commit
-   `afb63ba132a5b1cbd9139d6a6a10540c859208c6`, currently local-only. Publish that
-   branch before starting hosted checks; it cannot yet build without the
-   candidate replacement. A local-only SHA cannot be checked out by hosted runners.
+   `9b58a3f463ae49f2d77d47371c172ffc613227aa` on the published Medusa branch
+   `dev/geth-v1.17.10`, including the minimal execution regressions. It cannot yet
+   build without the candidate replacement. Future companion pins must also be
+   published before hosted runners can check them out.
 5. Create a GitHub App installed only on `crytic/medusa-geth` with Contents write
    and Workflows write permissions. The latter is needed to import upstream
    commits containing workflow files. Set repository variable `UPSTREAM_APP_ID`.
