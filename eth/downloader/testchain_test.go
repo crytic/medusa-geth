@@ -22,15 +22,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/consensus/ethash"
-	"github.com/crytic/medusa-geth/core"
-	"github.com/crytic/medusa-geth/core/rawdb"
-	"github.com/crytic/medusa-geth/core/types"
-	"github.com/crytic/medusa-geth/core/vm"
-	"github.com/crytic/medusa-geth/crypto"
-	"github.com/crytic/medusa-geth/params"
-	"github.com/crytic/medusa-geth/triedb"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/consensus/ethash"
+	"github.com/ethereum/go-ethereum/core"
+	"github.com/ethereum/go-ethereum/core/rawdb"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/params"
+	"github.com/ethereum/go-ethereum/triedb"
 )
 
 // Test chain parameters.
@@ -217,7 +216,7 @@ func newTestBlockchain(blocks []*types.Block) *core.BlockChain {
 		if pregenerated {
 			panic("Requested chain generation outside of init")
 		}
-		chain, err := core.NewBlockChain(rawdb.NewMemoryDatabase(), nil, testGspec, nil, ethash.NewFaker(), vm.Config{}, nil)
+		chain, err := core.NewBlockChain(rawdb.NewMemoryDatabase(), testGspec, ethash.NewFaker(), nil)
 		if err != nil {
 			panic(err)
 		}

@@ -23,9 +23,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/crytic/medusa-geth/common/mclock"
-	"github.com/crytic/medusa-geth/internal/testlog"
-	"github.com/crytic/medusa-geth/log"
+	"github.com/ethereum/go-ethereum/common/mclock"
+	"github.com/ethereum/go-ethereum/internal/testlog"
+	"github.com/ethereum/go-ethereum/log"
 )
 
 func TestServerPortMapping(t *testing.T) {

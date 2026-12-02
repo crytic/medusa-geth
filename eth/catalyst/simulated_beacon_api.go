@@ -19,9 +19,9 @@ package catalyst
 import (
 	"context"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/core"
-	"github.com/crytic/medusa-geth/core/types"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core"
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 // simulatedBeaconAPI provides a RPC API for SimulatedBeacon.
@@ -70,7 +70,12 @@ func (a *simulatedBeaconAPI) loop() {
 				if executable, _ := a.sim.eth.TxPool().Stats(); executable == 0 {
 					break
 				}
-				a.sim.Commit()
+				select {
+				case <-a.sim.shutdownCh:
+					return
+				default:
+					a.sim.Commit()
+				}
 			}
 		}
 	}()

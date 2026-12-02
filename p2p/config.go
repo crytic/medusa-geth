@@ -21,11 +21,11 @@ import (
 	"encoding"
 	"fmt"
 
-	"github.com/crytic/medusa-geth/common/mclock"
-	"github.com/crytic/medusa-geth/log"
-	"github.com/crytic/medusa-geth/p2p/enode"
-	"github.com/crytic/medusa-geth/p2p/nat"
-	"github.com/crytic/medusa-geth/p2p/netutil"
+	"github.com/ethereum/go-ethereum/common/mclock"
+	"github.com/ethereum/go-ethereum/log"
+	"github.com/ethereum/go-ethereum/p2p/enode"
+	"github.com/ethereum/go-ethereum/p2p/nat"
+	"github.com/ethereum/go-ethereum/p2p/netutil"
 )
 
 //go:generate go run github.com/fjl/gencodec -type Config -field-override configMarshaling -formats toml -out config_toml.go
@@ -35,8 +35,7 @@ type Config struct {
 	// This field must be set to a valid secp256k1 private key.
 	PrivateKey *ecdsa.PrivateKey `toml:"-"`
 
-	// MaxPeers is the maximum number of peers that can be
-	// connected. It must be greater than zero.
+	// MaxPeers is the maximum number of peers that can be connected.
 	MaxPeers int
 
 	// MaxPendingPeers is the maximum number of peers that can be pending in the

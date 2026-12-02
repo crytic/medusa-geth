@@ -23,14 +23,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/crytic/medusa-geth/beacon/params"
-	"github.com/crytic/medusa-geth/beacon/types"
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/common/lru"
-	"github.com/crytic/medusa-geth/common/mclock"
-	"github.com/crytic/medusa-geth/core/rawdb"
-	"github.com/crytic/medusa-geth/ethdb"
-	"github.com/crytic/medusa-geth/log"
+	"github.com/ethereum/go-ethereum/beacon/params"
+	"github.com/ethereum/go-ethereum/beacon/types"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common/lru"
+	"github.com/ethereum/go-ethereum/common/mclock"
+	"github.com/ethereum/go-ethereum/core/rawdb"
+	"github.com/ethereum/go-ethereum/ethdb"
+	"github.com/ethereum/go-ethereum/log"
 )
 
 var (
@@ -182,6 +182,12 @@ func (s *CommitteeChain) Reset() {
 	s.chainmu.Lock()
 	defer s.chainmu.Unlock()
 
+	s.resetLocked()
+}
+
+// ResetLocked resets the committee chain without locking. The caller should hold
+// the chainmu lock.
+func (s *CommitteeChain) resetLocked() {
 	if err := s.rollback(0); err != nil {
 		log.Error("Error writing batch into chain database", "error", err)
 	}
@@ -196,27 +202,25 @@ func (s *CommitteeChain) CheckpointInit(bootstrap types.BootstrapData) error {
 	s.chainmu.Lock()
 	defer s.chainmu.Unlock()
 
-	if err := bootstrap.Validate(); err != nil {
+	if err := bootstrap.Validate(s.config); err != nil {
 		return err
 	}
 	period := bootstrap.Header.SyncPeriod()
-	if err := s.deleteFixedCommitteeRootsFrom(period + 2); err != nil {
-		s.Reset()
+
+	// The next committee is taken from the first update, signed by the current one.
+	if err := s.deleteFixedCommitteeRootsFrom(period + 1); err != nil {
+		s.resetLocked()
 		return err
 	}
 	if s.addFixedCommitteeRoot(period, bootstrap.CommitteeRoot) != nil {
-		s.Reset()
+		s.resetLocked()
 		if err := s.addFixedCommitteeRoot(period, bootstrap.CommitteeRoot); err != nil {
-			s.Reset()
+			s.resetLocked()
 			return err
 		}
 	}
-	if err := s.addFixedCommitteeRoot(period+1, common.Hash(bootstrap.CommitteeBranch[0])); err != nil {
-		s.Reset()
-		return err
-	}
 	if err := s.addCommittee(period, bootstrap.Committee); err != nil {
-		s.Reset()
+		s.resetLocked()
 		return err
 	}
 	s.changeCounter++

@@ -1,6 +1,6 @@
 package vm
 
-import "github.com/crytic/medusa-geth/common"
+import "github.com/ethereum/go-ethereum/common"
 
 // MEDUSA: This entire file defines extensions for this package, used to power medusa features.
 
@@ -16,4 +16,9 @@ type ConfigExtensions struct {
 	// ContractAddressOverrides maps the hash of a contract's init bytecode to the hardcoded address to where it should be
 	// deployed. This allows for deterministic deployments of contracts.
 	ContractAddressOverrides map[common.Hash]common.Address
+}
+
+// codeSizeCheckDisabled keeps a nil extension equivalent to upstream defaults.
+func (c Config) codeSizeCheckDisabled() bool {
+	return c.ConfigExtensions != nil && c.OverrideCodeSizeCheck
 }

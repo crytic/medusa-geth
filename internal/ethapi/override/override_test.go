@@ -20,13 +20,13 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/common/hexutil"
-	"github.com/crytic/medusa-geth/core/rawdb"
-	"github.com/crytic/medusa-geth/core/state"
-	"github.com/crytic/medusa-geth/core/types"
-	"github.com/crytic/medusa-geth/core/vm"
-	"github.com/crytic/medusa-geth/triedb"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common/hexutil"
+	"github.com/ethereum/go-ethereum/core/rawdb"
+	"github.com/ethereum/go-ethereum/core/state"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/core/vm"
+	"github.com/ethereum/go-ethereum/triedb"
 )
 
 type precompileContract struct{}
@@ -34,6 +34,10 @@ type precompileContract struct{}
 func (p *precompileContract) RequiredGas(input []byte) uint64 { return 0 }
 
 func (p *precompileContract) Run(input []byte) ([]byte, error) { return nil, nil }
+
+func (p *precompileContract) Name() string {
+	panic("implement me")
+}
 
 func TestStateOverrideMovePrecompile(t *testing.T) {
 	db := state.NewDatabase(triedb.NewDatabase(rawdb.NewMemoryDatabase(), nil), nil)

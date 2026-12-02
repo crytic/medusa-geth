@@ -1,0 +1,176 @@
+name: Medusa compatibility
+
+on:
+  pull_request:
+    branches: [geth-source]
+  push:
+    branches: [geth-source]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: medusa-compatibility-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GOWORK: 'off'
+  GOFLAGS: ''
+
+jobs:
+  inputs:
+    runs-on: ubuntu-latest
+    outputs:
+      medusa_sha: ${{ steps.config.outputs.medusa_sha }}
+      medusa_repository: ${{ steps.config.outputs.medusa_repository }}
+      go_version: ${{ steps.config.outputs.go_version }}
+      solc_version: ${{ steps.config.outputs.solc_version }}
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          persist-credentials: false
+      - id: config
+        name: Read immutable downstream pin
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          config = json.load(open('.github/medusa-upstream.json'))
+          assert config['medusa_repository'] == 'crytic/medusa'
+          assert re.fullmatch(r'[0-9a-f]{40}', config['medusa_sha'])
+          for key in ('go_version', 'solc_version'):
+              assert re.fullmatch(r'\d+\.\d+\.\d+', config[key])
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              for key in ('medusa_sha', 'medusa_repository', 'go_version', 'solc_version'):
+                  print(f'{key}={config[key]}', file=output)
+          PY
+      - name: Test automation invariants
+        run: python3 scripts/medusa-upstream-test.py
+
+  geth:
+    needs: inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Free unused SDK space on the disposable hosted runner
+        if: runner.environment == 'github-hosted'
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Check disk budget for execution fixtures and builds
+        run: |
+          available_kb=$(df -Pk "$GITHUB_WORKSPACE" | awk 'NR == 2 { print $4 }')
+          if (( available_kb < 30 * 1024 * 1024 )); then
+            echo 'Geth verification needs at least 30 GiB free before Go/cache setup; select a runner with more disk.' >&2
+            exit 1
+          fi
+      - uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
+        with:
+          go-version: ${{ needs.inputs.outputs.go_version }}
+      - name: Build all commands
+        run: make all
+      - name: Build keeper example (separate Go module)
+        working-directory: cmd/keeper
+        run: go build -tags example -o "$RUNNER_TEMP/keeper" .
+      - name: Full upstream suite including execution-spec fixtures
+        run: |
+          go clean -testcache
+          go run ./build/ci.go test -p 2
+
+  generated-and-lint:
+    needs: inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
+        with:
+          # Upstream generators cannot read Go 1.27.2's export format.
+          go-version: '1.27.1'
+      - run: go run ./build/ci.go lint
+      - run: go run ./build/ci.go check_generate
+      - run: go run ./build/ci.go check_baddeps
+
+  downstream:
+    needs: inputs
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-26, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          repository: ${{ needs.inputs.outputs.medusa_repository }}
+          ref: ${{ needs.inputs.outputs.medusa_sha }}
+          path: medusa
+          persist-credentials: false
+      - uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
+        with:
+          go-version: ${{ needs.inputs.outputs.go_version }}
+          cache-dependency-path: |
+            source/go.sum
+            medusa/go.sum
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: '18.15'
+      - uses: astral-sh/setup-uv@61cb8a9741eeb8a550a1b8544337180c0fc8476b # v7.2.0
+        with:
+          python-version: '3.13'
+      - name: Install Medusa test tools
+        # Match Medusa's current CI. Record resolved versions in the evidence;
+        # pin these tool distributions when Medusa introduces its tooling lock.
+        run: |
+          uv tool install solc-select
+          uv tool install crytic-compile
+          uv tool install slither-analyzer
+          solc-select use '${{ needs.inputs.outputs.solc_version }}' --always-install
+          solc --version
+          uv tool list
+      - name: Prepare normalized local module
+        run: python source/scripts/medusa-upstream.py normalize --source source --destination normalized-geth
+      - name: Test pinned Medusa against the exact candidate
+        working-directory: medusa
+        run: |
+          python ../source/scripts/medusa-test.py --geth ../normalized-geth --source ../source
+      - name: Linux race checks
+        if: runner.os == 'Linux'
+        working-directory: medusa
+        run: |
+          env -u NO_COLOR go test -race -count=1 -timeout=30m -p 2 -json ./chain/... ./events/... ./fuzzing/executiontracer/... | tee medusa-race-results.jsonl
+      - name: Worker race diagnostics (known baseline races)
+        id: worker-races
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        working-directory: medusa
+        run: env -u NO_COLOR go test -race -count=1 -timeout=30m -p 2 -json -run '^(TestDeploymentsWithPredeploy|TestDeploymentsInnerDeployments|TestExecutionTraces)$' ./fuzzing | tee medusa-worker-race-results.jsonl
+      - name: Report worker race failures
+        if: runner.os == 'Linux' && steps.worker-races.outcome == 'failure'
+        run: echo 'Worker race diagnostics failed. The unchanged baseline also reproduces these races; inspect medusa-worker-race-results.jsonl. This diagnostic does not gate publication.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload module and test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: medusa-evidence-${{ matrix.os }}
+          path: |
+            medusa/medusa-test-evidence.txt
+            medusa/medusa-test-results.jsonl
+            medusa/medusa-race-results.jsonl
+            medusa/medusa-worker-race-results.jsonl
+            medusa/go.mod
+            medusa/go.sum
+          if-no-files-found: error

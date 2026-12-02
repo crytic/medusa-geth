@@ -21,7 +21,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/crytic/medusa-geth/common"
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestMemoryCopy(t *testing.T) {
@@ -81,5 +81,12 @@ func TestMemoryCopy(t *testing.T) {
 		if have := m.store; !bytes.Equal(want, have) {
 			t.Errorf("case %d: want: %#x\nhave: %#x\n", i, want, have)
 		}
+	}
+}
+
+func BenchmarkResize(b *testing.B) {
+	memory := NewMemory()
+	for i := range b.N {
+		memory.Resize(uint64(i))
 	}
 }

@@ -20,11 +20,11 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/core/rawdb"
-	"github.com/crytic/medusa-geth/crypto"
-	"github.com/crytic/medusa-geth/internal/testrand"
-	"github.com/crytic/medusa-geth/trie/trienode"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/rawdb"
+	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/internal/testrand"
+	"github.com/ethereum/go-ethereum/trie/trienode"
 )
 
 func emptyLayer() *diskLayer {
@@ -36,21 +36,21 @@ func emptyLayer() *diskLayer {
 
 // goos: darwin
 // goarch: arm64
-// pkg: github.com/crytic/medusa-geth/trie
+// pkg: github.com/ethereum/go-ethereum/trie
 // BenchmarkSearch128Layers
 // BenchmarkSearch128Layers-8   	  243826	      4755 ns/op
 func BenchmarkSearch128Layers(b *testing.B) { benchmarkSearch(b, 0, 128) }
 
 // goos: darwin
 // goarch: arm64
-// pkg: github.com/crytic/medusa-geth/trie
+// pkg: github.com/ethereum/go-ethereum/trie
 // BenchmarkSearch512Layers
 // BenchmarkSearch512Layers-8   	   49686	     24256 ns/op
 func BenchmarkSearch512Layers(b *testing.B) { benchmarkSearch(b, 0, 512) }
 
 // goos: darwin
 // goarch: arm64
-// pkg: github.com/crytic/medusa-geth/trie
+// pkg: github.com/ethereum/go-ethereum/trie
 // BenchmarkSearch1Layer
 // BenchmarkSearch1Layer-8   	14062725	        88.40 ns/op
 func BenchmarkSearch1Layer(b *testing.B) { benchmarkSearch(b, 127, 128) }
@@ -76,7 +76,7 @@ func benchmarkSearch(b *testing.B, depth int, total int) {
 				nblob = common.CopyBytes(blob)
 			}
 		}
-		return newDiffLayer(parent, common.Hash{}, 0, 0, newNodeSet(nodes), NewStateSetWithOrigin(nil, nil, nil, nil, false))
+		return newDiffLayer(parent, common.Hash{}, 0, 0, NewNodeSetWithOrigin(nodes, nil), NewStateSetWithOrigin(nil, nil, nil, nil, false))
 	}
 	var layer layer
 	layer = emptyLayer()
@@ -102,7 +102,7 @@ func benchmarkSearch(b *testing.B, depth int, total int) {
 
 // goos: darwin
 // goarch: arm64
-// pkg: github.com/crytic/medusa-geth/trie
+// pkg: github.com/ethereum/go-ethereum/trie
 // BenchmarkPersist
 // BenchmarkPersist-8   	      10	 111252975 ns/op
 func BenchmarkPersist(b *testing.B) {
@@ -118,7 +118,7 @@ func BenchmarkPersist(b *testing.B) {
 			)
 			nodes[common.Hash{}][string(path)] = node
 		}
-		return newDiffLayer(parent, common.Hash{}, 0, 0, newNodeSet(nodes), NewStateSetWithOrigin(nil, nil, nil, nil, false))
+		return newDiffLayer(parent, common.Hash{}, 0, 0, NewNodeSetWithOrigin(nodes, nil), NewStateSetWithOrigin(nil, nil, nil, nil, false))
 	}
 	for i := 0; i < b.N; i++ {
 		b.StopTimer()
@@ -156,7 +156,7 @@ func BenchmarkJournal(b *testing.B) {
 			)
 			nodes[common.Hash{}][string(path)] = node
 		}
-		return newDiffLayer(parent, common.Hash{}, 0, 0, newNodeSet(nodes), NewStateSetWithOrigin(nil, nil, nil, nil, false))
+		return newDiffLayer(parent, common.Hash{}, 0, 0, NewNodeSetWithOrigin(nodes, nil), NewStateSetWithOrigin(nil, nil, nil, nil, false))
 	}
 	var layer layer
 	layer = emptyLayer()

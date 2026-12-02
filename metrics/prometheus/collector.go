@@ -23,7 +23,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/crytic/medusa-geth/metrics"
+	"github.com/ethereum/go-ethereum/metrics"
 )
 
 var (

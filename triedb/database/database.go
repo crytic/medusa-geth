@@ -17,8 +17,8 @@
 package database
 
 import (
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/core/types"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 // NodeReader wraps the Node method of a backing trie reader.
@@ -26,6 +26,8 @@ type NodeReader interface {
 	// Node retrieves the trie node blob with the provided trie identifier,
 	// node path and the corresponding node hash. No error will be returned
 	// if the node is not found.
+	//
+	// The returned node content won't be changed after the call.
 	//
 	// Don't modify the returned byte slice since it's not deep-copied and
 	// still be referenced by database.

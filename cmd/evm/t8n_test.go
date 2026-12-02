@@ -28,9 +28,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/crytic/medusa-geth/cmd/evm/internal/t8ntool"
-	"github.com/crytic/medusa-geth/internal/cmdtest"
-	"github.com/crytic/medusa-geth/internal/reexec"
+	"github.com/ethereum/go-ethereum/cmd/evm/internal/t8ntool"
+	"github.com/ethereum/go-ethereum/internal/cmdtest"
+	"github.com/ethereum/go-ethereum/internal/reexec"
 )
 
 func TestMain(m *testing.M) {
@@ -295,6 +295,22 @@ func TestT8n(t *testing.T) {
 			},
 			output: t8nOutput{alloc: true, result: true},
 			expOut: "exp.json",
+		},
+		{ // Osaka test, EIP-7918 blob gas with parent base fee
+			base: "./testdata/34",
+			input: t8nInput{
+				"alloc.json", "txs.json", "env.json", "Osaka", "",
+			},
+			output: t8nOutput{alloc: true, result: true},
+			expOut: "exp.json",
+		},
+		{ // Test post-London where input is missing base fee information
+			base: "./testdata/35",
+			input: t8nInput{
+				"alloc.json", "txs.json", "env.json", "Osaka", "",
+			},
+			output:      t8nOutput{alloc: false, result: false},
+			expExitCode: 3,
 		},
 	} {
 		args := []string{"t8n"}

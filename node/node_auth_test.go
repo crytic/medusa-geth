@@ -26,8 +26,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/crytic/medusa-geth/common/hexutil"
-	"github.com/crytic/medusa-geth/rpc"
+	"github.com/ethereum/go-ethereum/common/hexutil"
+	"github.com/ethereum/go-ethereum/rpc"
 	"github.com/golang-jwt/jwt/v4"
 )
 
@@ -158,7 +158,8 @@ func TestAuthEndpoints(t *testing.T) {
 
 	notTooLong := time.Second * 57
 	tooLong := time.Second * 60
-	requestDelay := time.Second
+	// The iat claim is truncated to whole seconds, which can eat up to a second of this.
+	requestDelay := 2 * time.Second
 
 	testCases := []authTest{
 		// Auth works

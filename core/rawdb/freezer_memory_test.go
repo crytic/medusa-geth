@@ -19,22 +19,28 @@ package rawdb
 import (
 	"testing"
 
-	"github.com/crytic/medusa-geth/core/rawdb/ancienttest"
-	"github.com/crytic/medusa-geth/ethdb"
+	"github.com/ethereum/go-ethereum/core/rawdb/ancienttest"
+	"github.com/ethereum/go-ethereum/ethdb"
 )
 
 func TestMemoryFreezer(t *testing.T) {
 	ancienttest.TestAncientSuite(t, func(kinds []string) ethdb.AncientStore {
-		tables := make(map[string]bool)
+		tables := make(map[string]freezerTableConfig)
 		for _, kind := range kinds {
-			tables[kind] = true
+			tables[kind] = freezerTableConfig{
+				noSnappy:  true,
+				tailGroup: ancienttest.TailGroup,
+			}
 		}
 		return NewMemoryFreezer(false, tables)
 	})
 	ancienttest.TestResettableAncientSuite(t, func(kinds []string) ethdb.ResettableAncientStore {
-		tables := make(map[string]bool)
+		tables := make(map[string]freezerTableConfig)
 		for _, kind := range kinds {
-			tables[kind] = true
+			tables[kind] = freezerTableConfig{
+				noSnappy:  true,
+				tailGroup: ancienttest.TailGroup,
+			}
 		}
 		return NewMemoryFreezer(false, tables)
 	})

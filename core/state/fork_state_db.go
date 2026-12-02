@@ -3,44 +3,34 @@ package state
 import (
 	"context"
 	"errors"
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/core/tracing"
-	"github.com/crytic/medusa-geth/core/types"
-	"github.com/crytic/medusa-geth/crypto"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/tracing"
+	"github.com/ethereum/go-ethereum/core/types/bal"
+	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/params"
 	"github.com/holiman/uint256"
 )
 
 type ForkStateDb struct {
 	*StateDB
 	remoteStateProvider RemoteStateProvider
+	// Imported remote values are the transaction originals for SSTORE accounting.
+	// They remain dirty locally so they are persisted into the fork's trie.
+	importedOrigins map[common.Address]map[common.Hash]forkStorageOrigin
+}
+
+type forkStorageOrigin struct {
+	value    common.Hash
+	revision int
 }
 
 func NewForkedStateDb(root common.Hash, db Database, remoteStateProvider RemoteStateProvider) (*ForkStateDb, error) {
-	tr, err := db.OpenTrie(root)
+	base, err := New(root, db)
 	if err != nil {
 		return nil, err
 	}
-	reader, err := db.Reader(root)
-	if err != nil {
-		return nil, err
-	}
-	sdb := &ForkStateDb{
-		remoteStateProvider: remoteStateProvider,
-		StateDB: &StateDB{
-			db:                   db,
-			trie:                 tr,
-			originalRoot:         root,
-			reader:               reader,
-			stateObjects:         make(map[common.Address]*stateObject),
-			stateObjectsDestruct: make(map[common.Address]*stateObject),
-			mutations:            make(map[common.Address]*mutation),
-			logs:                 make(map[common.Hash][]*types.Log),
-			preimages:            make(map[common.Hash][]byte),
-			journal:              newJournal(),
-			accessList:           newAccessList(),
-			transientStorage:     newTransientStorage(),
-		},
-	}
+	sdb := &ForkStateDb{StateDB: base, remoteStateProvider: remoteStateProvider}
 	return sdb, nil
 }
 
@@ -175,6 +165,9 @@ func (s *ForkStateDb) GetState(addr common.Address, hash common.Hash) common.Has
 }
 
 func (s *ForkStateDb) GetCommittedState(addr common.Address, hash common.Hash) common.Hash {
+	if origin, ok := s.importedOrigins[addr][hash]; ok {
+		return origin.value
+	}
 	stateObject := s.getStateObject(addr)
 	if stateObject == nil {
 		// no stateObject, import it, then populate slot from rpc
@@ -187,6 +180,20 @@ func (s *ForkStateDb) GetCommittedState(addr common.Address, hash common.Hash) c
 		// if data == 0, we need to check the fork provider to see if we're missing data
 	}
 	return s.populateSlotFromFork(addr, hash)
+}
+
+// GetStateAndCommittedState imports remote storage before exposing the original
+// value used by the EVM's SSTORE gas calculation.
+func (s *ForkStateDb) GetStateAndCommittedState(addr common.Address, hash common.Hash) (common.Hash, common.Hash) {
+	original := s.GetCommittedState(addr, hash)
+	return s.GetState(addr, hash), original
+}
+
+// Finalise starts a new transaction's storage baseline after pending writes settle.
+func (s *ForkStateDb) Finalise(rules params.Rules) *bal.ConstructionBlockAccessList {
+	accessList := s.StateDB.Finalise(rules)
+	clear(s.importedOrigins)
+	return accessList
 }
 
 func (s *ForkStateDb) populateSlotFromFork(addr common.Address, hash common.Hash) common.Hash {
@@ -211,7 +218,14 @@ func (s *ForkStateDb) populateSlotFromFork(addr common.Address, hash common.Hash
 			return common.Hash{}
 		}
 	} else {
-		// write & return the fork-provided value
+		// Persist the imported value locally while recording its remote original.
+		if s.importedOrigins == nil {
+			s.importedOrigins = make(map[common.Address]map[common.Hash]forkStorageOrigin)
+		}
+		if s.importedOrigins[addr] == nil {
+			s.importedOrigins[addr] = make(map[common.Hash]forkStorageOrigin)
+		}
+		s.importedOrigins[addr][hash] = forkStorageOrigin{data, s.journal.nextRevisionId}
 		so.SetState(hash, data)
 		return data
 	}
@@ -266,7 +280,7 @@ func (s *ForkStateDb) SetNonce(addr common.Address, nonce uint64, reason tracing
 	stateObject.SetNonce(nonce)
 }
 
-func (s *ForkStateDb) SetCode(addr common.Address, code []byte) (prev []byte) {
+func (s *ForkStateDb) SetCode(addr common.Address, code []byte, reason tracing.CodeChangeReason) (prev []byte) {
 	stateObject := s.getStateObject(addr)
 	if stateObject == nil {
 		stateObject = s.populateStateObjectFromFork(addr)
@@ -282,6 +296,8 @@ func (s *ForkStateDb) SetState(addr common.Address, key, value common.Hash) comm
 		stateObject = s.populateStateObjectFromFork(addr)
 	}
 
+	// Import before marking the slot dirty, including writes before any SLOAD.
+	s.GetCommittedState(addr, key)
 	s.remoteStateProvider.MarkSlotWritten(addr, key, s.journal.nextRevisionId)
 	return stateObject.SetState(key, value)
 }
@@ -291,4 +307,14 @@ func (s *ForkStateDb) SetState(addr common.Address, key, value common.Hash) comm
 func (s *ForkStateDb) RevertToSnapshot(revid int) {
 	s.StateDB.RevertToSnapshot(revid)
 	s.remoteStateProvider.NotifyRevertedToSnapshot(revid)
+	for addr, slots := range s.importedOrigins {
+		for key, origin := range slots {
+			if origin.revision > revid {
+				delete(slots, key)
+			}
+		}
+		if len(slots) == 0 {
+			delete(s.importedOrigins, addr)
+		}
+	}
 }

@@ -22,12 +22,12 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/core/rawdb"
-	"github.com/crytic/medusa-geth/crypto"
-	"github.com/crytic/medusa-geth/ethdb"
-	"github.com/crytic/medusa-geth/internal/testrand"
-	"github.com/crytic/medusa-geth/trie"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/rawdb"
+	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/ethdb"
+	"github.com/ethereum/go-ethereum/internal/testrand"
+	"github.com/ethereum/go-ethereum/trie"
 )
 
 type replayer struct {
@@ -239,7 +239,6 @@ func TestPartialGentree(t *testing.T) {
 			{1, len(entries) - 1},                // no left
 			{2, len(entries) - 1},                // no left
 			{2, len(entries) - 2},                // no left and right
-			{2, len(entries) - 2},                // no left and right
 			{len(entries) / 2, len(entries) / 2}, // single
 			{0, 0},                               // single first
 			{len(entries) - 1, len(entries) - 1}, // single last
@@ -347,7 +346,6 @@ func TestGentreeDanglingClearing(t *testing.T) {
 			{0, len(entries) - 1},                // full
 			{1, len(entries) - 1},                // no left
 			{2, len(entries) - 1},                // no left
-			{2, len(entries) - 2},                // no left and right
 			{2, len(entries) - 2},                // no left and right
 			{len(entries) / 2, len(entries) / 2}, // single
 			{0, 0},                               // single first

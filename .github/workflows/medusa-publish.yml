@@ -1,0 +1,48 @@
+name: Publish tested Medusa geth
+
+on:
+  workflow_run:
+    workflows: [Medusa compatibility]
+    types: [completed]
+    branches: [geth-source]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: medusa-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # workflow_run uses the default branch's trusted workflow. PR results never
+    # publish. Do not download or execute code from the completed run's artifacts.
+    if: >-
+      github.repository == 'crytic/medusa-geth' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'geth-source' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    environment: medusa-upstream-publisher
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Create publisher token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        id: app
+        with:
+          app-id: ${{ vars.UPSTREAM_APP_ID }}
+          private-key: ${{ secrets.UPSTREAM_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+      - name: Preserve trusted publisher outside the candidate tree
+        run: cp scripts/medusa-upstream.py "$RUNNER_TEMP/medusa-publisher.py"
+      - name: Publish only the successfully tested source commit
+        env:
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python3 "$RUNNER_TEMP/medusa-publisher.py" publish --sha "$SOURCE_SHA"

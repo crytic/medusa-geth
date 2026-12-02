@@ -19,7 +19,7 @@ package event_test
 import (
 	"fmt"
 
-	"github.com/crytic/medusa-geth/event"
+	"github.com/ethereum/go-ethereum/event"
 )
 
 func ExampleFeed_acknowledgedEvents() {

@@ -21,7 +21,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/crytic/medusa-geth/p2p/enode"
+	"github.com/ethereum/go-ethereum/p2p/enode"
 )
 
 type BucketNode struct {

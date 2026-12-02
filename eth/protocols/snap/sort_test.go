@@ -21,7 +21,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/crytic/medusa-geth/common"
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func hexToNibbles(s string) []byte {

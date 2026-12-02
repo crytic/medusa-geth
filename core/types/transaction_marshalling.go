@@ -21,9 +21,9 @@ import (
 	"errors"
 	"math/big"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/common/hexutil"
-	"github.com/crytic/medusa-geth/crypto/kzg4844"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common/hexutil"
+	"github.com/ethereum/go-ethereum/crypto/kzg4844"
 	"github.com/holiman/uint256"
 )
 
@@ -395,6 +395,9 @@ func (tx *Transaction) UnmarshalJSON(input []byte) error {
 		}
 		if dec.BlobVersionedHashes == nil {
 			return errors.New("missing required field 'blobVersionedHashes' in transaction")
+		}
+		if len(dec.BlobVersionedHashes) == 0 {
+			return errors.New("'blobVersionedHashes' must contain at least one hash")
 		}
 		itx.BlobHashes = dec.BlobVersionedHashes
 

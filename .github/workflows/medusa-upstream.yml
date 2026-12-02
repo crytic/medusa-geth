@@ -1,0 +1,40 @@
+name: Watch Geth releases
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: medusa-release-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    if: github.repository == 'crytic/medusa-geth' && github.ref == 'refs/heads/main'
+    environment: medusa-upstream-publisher
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Create release publisher token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        id: app
+        with:
+          app-id: ${{ vars.UPSTREAM_APP_ID }}
+          private-key: ${{ secrets.UPSTREAM_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+      - name: Mirror the next unintegrated stable release
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: python3 scripts/medusa-upstream.py watch --push
+      # Pull opens upstream-release -> geth-source on its own schedule.
+      # No upstream source code, hooks, actions or artifacts are executed here.
