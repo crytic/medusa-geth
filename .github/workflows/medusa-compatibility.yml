@@ -1,0 +1,117 @@
+name: Medusa compatibility
+
+on:
+  pull_request:
+    branches: [geth-source]
+  push:
+    branches: [geth-source]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: medusa-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOWORK: "off"
+  GOFLAGS: ""
+
+jobs:
+  geth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          submodules: true
+          persist-credentials: false
+      # Execution-spec fixtures alone consume about 14 GiB unpacked.
+      - name: Make room for execution fixtures
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h .
+      - uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
+        with:
+          go-version: "1.27.1"
+      - run: make all
+      - name: Build keeper
+        working-directory: cmd/keeper
+        run: go build -tags example -o "$RUNNER_TEMP/keeper" .
+      - name: Run Geth and execution-spec tests
+        run: |
+          go clean -testcache
+          go run ./build/ci.go test -p 2
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
+        with:
+          # Match the Go export format supported by upstream's generators.
+          go-version: "1.27.1"
+      - run: go run ./build/ci.go lint
+      - run: go run ./build/ci.go check_generate
+      - run: go run ./build/ci.go check_baddeps
+
+  medusa:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-26, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: crytic/medusa
+          ref: 5f2c4fa271a550783e952df1c380dac534f1d2b2
+          path: medusa
+          persist-credentials: false
+      - uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
+        with:
+          go-version-file: medusa/go.mod
+          cache-dependency-path: |
+            source/go.sum
+            medusa/go.sum
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: "18.15"
+      - uses: astral-sh/setup-uv@61cb8a9741eeb8a550a1b8544337180c0fc8476b # v7.2.0
+        with:
+          python-version: "3.13"
+      - name: Install Medusa test tools
+        run: |
+          uv tool install solc-select
+          uv tool install crytic-compile
+          uv tool install slither-analyzer
+          solc-select use 0.8.28 --always-install
+      - name: Export the candidate Go module
+        run: uv run --no-project python source/build/medusa_module.py candidate
+      - name: Build and test Medusa against this checkout
+        working-directory: medusa
+        run: |
+          go mod edit -replace=github.com/crytic/medusa-geth=../candidate
+          resolved=$(go list -mod=mod -m -f '{{.Dir}}' github.com/crytic/medusa-geth)
+          uv run --no-project python - "$resolved" <<'PYTHON'
+          import os
+          import sys
+
+          if not os.path.samefile(sys.argv[1], "../candidate"):
+              raise SystemExit(f"Expected ../candidate, but Go resolved {sys.argv[1]}")
+          PYTHON
+          go build -mod=mod ./...
+          env -u NO_COLOR go test -mod=mod -count=1 -timeout=30m -p 2 ./...

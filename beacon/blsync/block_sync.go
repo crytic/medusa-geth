@@ -17,14 +17,14 @@
 package blsync
 
 import (
-	"github.com/crytic/medusa-geth/beacon/light/request"
-	"github.com/crytic/medusa-geth/beacon/light/sync"
-	"github.com/crytic/medusa-geth/beacon/params"
-	"github.com/crytic/medusa-geth/beacon/types"
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/common/lru"
-	"github.com/crytic/medusa-geth/event"
-	"github.com/crytic/medusa-geth/log"
+	"github.com/ethereum/go-ethereum/beacon/light/request"
+	"github.com/ethereum/go-ethereum/beacon/light/sync"
+	"github.com/ethereum/go-ethereum/beacon/params"
+	"github.com/ethereum/go-ethereum/beacon/types"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common/lru"
+	"github.com/ethereum/go-ethereum/event"
+	"github.com/ethereum/go-ethereum/log"
 )
 
 // beaconBlockSync implements request.Module; it fetches the beacon blocks belonging
@@ -34,6 +34,12 @@ type beaconBlockSync struct {
 	locked       map[common.Hash]request.ServerAndID
 	serverHeads  map[request.Server]common.Hash
 	headTracker  headTracker
+
+	// prefetch reports whether the block at a slot may be fetched before it is
+	// validated. From Gloas on, the execution payload envelope is published later
+	// in the slot than the block: fetching it at the head announcement fails,
+	// and each failure also delays the server.
+	prefetch func(slot uint64) bool
 
 	lastHeadInfo  types.HeadInfo
 	chainHeadFeed event.FeedOf[types.ChainHeadEvent]
@@ -80,13 +86,15 @@ func (s *beaconBlockSync) Process(requester request.Requester, events []request.
 		}
 	}
 	s.updateEventFeed()
+
 	// request validated head block if unavailable and not yet requested
 	if vh, ok := s.headTracker.ValidatedOptimistic(); ok {
 		s.tryRequestBlock(requester, vh.Attested.Hash(), false)
 	}
 	// request prefetch head if the given server has announced it
-	if prefetchHead := s.headTracker.PrefetchHead().BlockRoot; prefetchHead != (common.Hash{}) {
-		s.tryRequestBlock(requester, prefetchHead, true)
+	if prefetchHead := s.headTracker.PrefetchHead(); prefetchHead.BlockRoot != (common.Hash{}) &&
+		(s.prefetch == nil || s.prefetch(prefetchHead.Slot)) {
+		s.tryRequestBlock(requester, prefetchHead.BlockRoot, true)
 	}
 }
 
@@ -132,7 +140,7 @@ func (s *beaconBlockSync) updateEventFeed() {
 		fe := finality.Attested.Header.Epoch()
 		switch {
 		case he == fe:
-			finalizedHash = finality.Finalized.PayloadHeader.BlockHash()
+			finalizedHash = finality.Finalized.BlockHash()
 		case he < fe:
 			return
 		case he == fe+1:
@@ -156,8 +164,9 @@ func (s *beaconBlockSync) updateEventFeed() {
 		return
 	}
 	s.chainHeadFeed.Send(types.ChainHeadEvent{
-		BeaconHead: optimistic.Attested.Header,
-		Block:      execBlock,
-		Finalized:  finalizedHash,
+		BeaconHead:   optimistic.Attested.Header,
+		Block:        execBlock,
+		ExecRequests: headBlock.ExecutionRequestsList(),
+		Finalized:    finalizedHash,
 	})
 }

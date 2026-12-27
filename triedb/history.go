@@ -19,8 +19,8 @@ package triedb
 import (
 	"errors"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/triedb/pathdb"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/triedb/pathdb"
 )
 
 // AccountHistory inspects the account history within the specified range.

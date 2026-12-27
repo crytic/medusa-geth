@@ -19,7 +19,7 @@ package ethash
 import (
 	"math/big"
 
-	"github.com/crytic/medusa-geth/core/types"
+	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/holiman/uint256"
 )
 

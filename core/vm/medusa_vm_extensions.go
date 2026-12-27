@@ -1,6 +1,9 @@
 package vm
 
-import "github.com/crytic/medusa-geth/common"
+import (
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/tracing"
+)
 
 // MEDUSA: This entire file defines extensions for this package, used to power medusa features.
 
@@ -16,4 +19,20 @@ type ConfigExtensions struct {
 	// ContractAddressOverrides maps the hash of a contract's init bytecode to the hardcoded address to where it should be
 	// deployed. This allows for deterministic deployments of contracts.
 	ContractAddressOverrides map[common.Hash]common.Address
+}
+
+// codeSizeCheckDisabled keeps a nil extension equivalent to upstream defaults.
+func (c Config) codeSizeCheckDisabled() bool {
+	return c.ConfigExtensions != nil && c.OverrideCodeSizeCheck
+}
+
+// ContractFromScope returns the executing contract behind a Geth opcode hook,
+// or nil for a foreign context. Medusa uses the live frame for caller overrides
+// and its code hash for coverage. The contract belongs to the current call.
+func ContractFromScope(scope tracing.OpContext) *Contract {
+	ctx, ok := scope.(*opcodeContext)
+	if !ok || ctx == nil || ctx.ScopeContext == nil {
+		return nil
+	}
+	return ctx.Contract
 }

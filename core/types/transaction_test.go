@@ -27,9 +27,11 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/crypto"
-	"github.com/crytic/medusa-geth/rlp"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/params"
+	"github.com/ethereum/go-ethereum/rlp"
+	"github.com/holiman/uint256"
 )
 
 // The values in those tests are from the Transaction Tests
@@ -530,7 +532,7 @@ func TestYParityJSONUnmarshalling(t *testing.T) {
 		{"valid yParity, missing v, 0x1", "", "0x1", nil},
 
 		// Invalid yParity
-		{"invalid yParity, 0x2", "", "0x2", errInvalidYParity},
+		{"invalid yParity, 0x2", "", "0x2", ErrInvalidYParity},
 
 		// Conflicting v and yParity
 		{"conflicting v and yParity", "0x1", "0x0", errVYParityMismatch},
@@ -573,6 +575,266 @@ func TestYParityJSONUnmarshalling(t *testing.T) {
 					t.Fatalf("wrong error: got %v, want %v", err, test.wantErr)
 				}
 			})
+		}
+	}
+}
+
+func BenchmarkHash(b *testing.B) {
+	signer := NewLondonSigner(big.NewInt(1))
+	to := common.Address{}
+	tx := NewTx(&DynamicFeeTx{
+		ChainID:   big.NewInt(123),
+		Nonce:     1,
+		Gas:       1000000,
+		To:        &to,
+		Value:     big.NewInt(1),
+		GasTipCap: big.NewInt(500),
+		GasFeeCap: big.NewInt(500),
+	})
+	for b.Loop() {
+		signer.Hash(tx)
+	}
+}
+
+func BenchmarkEffectiveGasTip(b *testing.B) {
+	signer := LatestSigner(params.TestChainConfig)
+	key, _ := crypto.GenerateKey()
+	txdata := &DynamicFeeTx{
+		ChainID:   big.NewInt(1),
+		Nonce:     0,
+		GasTipCap: big.NewInt(2000000000),
+		GasFeeCap: big.NewInt(3000000000),
+		Gas:       21000,
+		To:        &common.Address{},
+		Value:     big.NewInt(0),
+		Data:      nil,
+	}
+	tx, _ := SignNewTx(key, signer, txdata)
+	baseFee := uint256.NewInt(1000000000) // 1 gwei
+
+	b.Run("Original", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			_, err := tx.EffectiveGasTip(baseFee.ToBig())
+			if err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+
+	b.Run("IntoMethod", func(b *testing.B) {
+		b.ReportAllocs()
+		dst := new(uint256.Int)
+		for b.Loop() {
+			err := tx.calcEffectiveGasTip(dst, baseFee)
+			if err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+}
+
+func TestEffectiveGasTipInto(t *testing.T) {
+	testCases := []struct {
+		tipCap  int64
+		feeCap  int64
+		baseFee *int64
+	}{
+		{tipCap: 1, feeCap: 100, baseFee: intPtr(50)},
+		{tipCap: 10, feeCap: 100, baseFee: intPtr(50)},
+		{tipCap: 50, feeCap: 100, baseFee: intPtr(50)},
+		{tipCap: 100, feeCap: 100, baseFee: intPtr(50)},
+		{tipCap: 1, feeCap: 50, baseFee: intPtr(50)},
+		{tipCap: 1, feeCap: 20, baseFee: intPtr(50)}, // Base fee higher than fee cap
+		{tipCap: 50, feeCap: 100, baseFee: intPtr(0)},
+		{tipCap: 50, feeCap: 100, baseFee: nil}, // nil base fee
+	}
+
+	// original, non-allocation golfed version
+	orig := func(tx *Transaction, baseFee *big.Int) (*big.Int, error) {
+		if baseFee == nil {
+			return tx.GasTipCap(), nil
+		}
+		var err error
+		gasFeeCap := tx.GasFeeCap()
+		if gasFeeCap.Cmp(baseFee) < 0 {
+			err = ErrGasFeeCapTooLow
+		}
+		gasFeeCap = gasFeeCap.Sub(gasFeeCap, baseFee)
+		gasTipCap := tx.GasTipCap()
+		if gasTipCap.Cmp(gasFeeCap) < 0 {
+			return gasTipCap, err
+		}
+		return gasFeeCap, err
+	}
+
+	for i, tc := range testCases {
+		tx := NewTx(&DynamicFeeTx{
+			ChainID:   big.NewInt(1),
+			Nonce:     0,
+			GasTipCap: big.NewInt(tc.tipCap),
+			GasFeeCap: big.NewInt(tc.feeCap),
+			Gas:       21000,
+			To:        &common.Address{},
+			Value:     big.NewInt(0),
+			Data:      nil,
+		})
+
+		var baseFee *big.Int
+		var baseFee2 *uint256.Int
+		if tc.baseFee != nil {
+			baseFee = big.NewInt(*tc.baseFee)
+			baseFee2 = uint256.NewInt(uint64(*tc.baseFee))
+		}
+
+		// Get result from original method
+		orig, origErr := orig(tx, baseFee)
+
+		// Get result from new method
+		dst := new(uint256.Int)
+		newErr := tx.calcEffectiveGasTip(dst, baseFee2)
+
+		// Compare results
+		if (origErr != nil) != (newErr != nil) {
+			t.Fatalf("case %d: error mismatch: orig %v, new %v", i, origErr, newErr)
+		}
+
+		if origErr == nil && orig.Cmp(dst.ToBig()) != 0 {
+			t.Fatalf("case %d: result mismatch: orig %v, new %v", i, orig, dst)
+		}
+	}
+}
+
+// Helper function to create integer pointer
+func intPtr(i int64) *int64 {
+	return &i
+}
+
+func BenchmarkEffectiveGasTipIntCmp(b *testing.B) {
+	signer := LatestSigner(params.TestChainConfig)
+	key, _ := crypto.GenerateKey()
+	newTx := func(feeCap int64) *Transaction {
+		tx, _ := SignNewTx(key, signer, &DynamicFeeTx{
+			ChainID:   big.NewInt(1),
+			GasTipCap: big.NewInt(2000000000),
+			GasFeeCap: big.NewInt(feeCap),
+			Gas:       21000,
+			To:        &common.Address{},
+			Value:     big.NewInt(0),
+		})
+		return tx
+	}
+	minTip := uint256.NewInt(1)
+	baseFee := uint256.NewInt(1000000000) // 1 gwei
+
+	for _, tc := range []struct {
+		name string
+		tx   *Transaction
+	}{
+		{"FeeCapAboveBaseFee", newTx(3000000000)},
+		{"FeeCapBelowBaseFee", newTx(500000000)},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				tc.tx.EffectiveGasTipIntCmp(minTip, baseFee)
+			}
+		})
+	}
+}
+
+func BenchmarkEffectiveGasTipCmp(b *testing.B) {
+	signer := LatestSigner(params.TestChainConfig)
+	key, _ := crypto.GenerateKey()
+	txdata := &DynamicFeeTx{
+		ChainID:   big.NewInt(1),
+		Nonce:     0,
+		GasTipCap: big.NewInt(2000000000),
+		GasFeeCap: big.NewInt(3000000000),
+		Gas:       21000,
+		To:        &common.Address{},
+		Value:     big.NewInt(0),
+		Data:      nil,
+	}
+	tx, _ := SignNewTx(key, signer, txdata)
+	other, _ := SignNewTx(key, signer, txdata)
+	baseFee := uint256.NewInt(1000000000) // 1 gwei
+
+	b.Run("Original", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			tx.EffectiveGasTipCmp(other, baseFee)
+		}
+	})
+}
+
+// TestEffectiveGasTipIntCmp checks the comparison of a transaction's effective
+// tip with a given tip, including a fee cap below the base fee: the effective
+// tip is then negative, below any tip, and must not wrap around.
+func TestEffectiveGasTipIntCmp(t *testing.T) {
+	testCases := []struct {
+		tipCap  int64
+		feeCap  int64
+		baseFee *int64
+		other   uint64
+		want    int
+	}{
+		{tipCap: 10, feeCap: 100, baseFee: intPtr(50), other: 5, want: 1},
+		{tipCap: 10, feeCap: 100, baseFee: intPtr(50), other: 10, want: 0},
+		{tipCap: 10, feeCap: 100, baseFee: intPtr(95), other: 5, want: 0},  // fee cap minus base fee binds
+		{tipCap: 10, feeCap: 100, baseFee: intPtr(100), other: 0, want: 0}, // effective tip zero
+		{tipCap: 10, feeCap: 100, baseFee: intPtr(101), other: 0, want: -1},
+		{tipCap: 10, feeCap: 100, baseFee: intPtr(101), other: 1, want: -1},
+		{tipCap: 10, feeCap: 20, baseFee: intPtr(50), other: 5, want: -1}, // fee cap far below the base fee
+		{tipCap: 10, feeCap: 100, baseFee: nil, other: 5, want: 1},
+	}
+	for i, tc := range testCases {
+		tx := NewTx(&DynamicFeeTx{
+			ChainID:   big.NewInt(1),
+			GasTipCap: big.NewInt(tc.tipCap),
+			GasFeeCap: big.NewInt(tc.feeCap),
+			Gas:       21000,
+			To:        &common.Address{},
+			Value:     big.NewInt(0),
+		})
+		var baseFee *uint256.Int
+		if tc.baseFee != nil {
+			baseFee = uint256.NewInt(uint64(*tc.baseFee))
+		}
+		if have := tx.EffectiveGasTipIntCmp(uint256.NewInt(tc.other), baseFee); have != tc.want {
+			t.Errorf("case %d: have %d, want %d", i, have, tc.want)
+		}
+	}
+}
+
+// TestFeeCapsUint256 checks GasFeeCapUint256 and GasTipCapUint256 against
+// GasFeeCap and GasTipCap for every transaction type, and that caps beyond 256
+// bits are reported as overflowing.
+func TestFeeCapsUint256(t *testing.T) {
+	fee, tip := big.NewInt(3e9), big.NewInt(2e9)
+	for _, data := range []TxData{
+		&LegacyTx{GasPrice: fee},
+		&AccessListTx{GasPrice: fee},
+		&DynamicFeeTx{GasFeeCap: fee, GasTipCap: tip},
+		&BlobTx{GasFeeCap: uint256.MustFromBig(fee), GasTipCap: uint256.MustFromBig(tip), BlobFeeCap: uint256.NewInt(1)},
+		&SetCodeTx{GasFeeCap: uint256.MustFromBig(fee), GasTipCap: uint256.MustFromBig(tip)},
+	} {
+		tx := NewTx(data)
+		feeCap, feeOverflow := tx.GasFeeCapUint256()
+		tipCap, tipOverflow := tx.GasTipCapUint256()
+		if feeOverflow || tipOverflow || feeCap.ToBig().Cmp(tx.GasFeeCap()) != 0 || tipCap.ToBig().Cmp(tx.GasTipCap()) != 0 {
+			t.Errorf("type %d: fee cap %v (overflow %v), tip cap %v (overflow %v), want %v and %v",
+				tx.Type(), &feeCap, feeOverflow, &tipCap, tipOverflow, tx.GasFeeCap(), tx.GasTipCap())
+		}
+	}
+	huge := new(big.Int).Lsh(big.NewInt(1), 256)
+	for _, data := range []TxData{&LegacyTx{GasPrice: huge}, &DynamicFeeTx{GasFeeCap: huge, GasTipCap: huge}} {
+		tx := NewTx(data)
+		if _, overflow := tx.GasFeeCapUint256(); !overflow {
+			t.Errorf("type %d: a fee cap of 2^256 not reported as overflowing", tx.Type())
+		}
+		if _, overflow := tx.GasTipCapUint256(); !overflow {
+			t.Errorf("type %d: a tip cap of 2^256 not reported as overflowing", tx.Type())
 		}
 	}
 }

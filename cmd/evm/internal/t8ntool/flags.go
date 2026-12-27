@@ -20,8 +20,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/crytic/medusa-geth/core/vm"
-	"github.com/crytic/medusa-geth/tests"
+	"github.com/ethereum/go-ethereum/core/vm"
+	"github.com/ethereum/go-ethereum/tests"
 	"github.com/urfave/cli/v2"
 )
 
@@ -148,6 +148,11 @@ var (
 			strings.Join(tests.AvailableForks(), "\n\t    "),
 			strings.Join(vm.ActivateableEips(), ", ")),
 		Value: "GrayGlacier",
+	}
+	OpcodeCountFlag = &cli.StringFlag{
+		Name:  "opcode.count",
+		Usage: "If set, opcode execution counts will be written to this file (relative to output.basedir).",
+		Value: "",
 	}
 	VerbosityFlag = &cli.IntFlag{
 		Name:  "verbosity",

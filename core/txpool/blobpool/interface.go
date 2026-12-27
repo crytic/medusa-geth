@@ -17,10 +17,12 @@
 package blobpool
 
 import (
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/core/state"
-	"github.com/crytic/medusa-geth/core/types"
-	"github.com/crytic/medusa-geth/params"
+	"math/big"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/state"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/params"
 )
 
 // BlockChain defines the minimal set of methods needed to back a blob pool with
@@ -39,6 +41,6 @@ type BlockChain interface {
 	// GetBlock retrieves a specific block, used during pool resets.
 	GetBlock(hash common.Hash, number uint64) *types.Block
 
-	// StateAt returns a state database for a given root hash (generally the head).
-	StateAt(root common.Hash) (*state.StateDB, error)
+	// StateAt returns a state database for a given chain header (generally the head).
+	StateAt(root common.Hash, number *big.Int, time uint64) (*state.StateDB, error)
 }

@@ -21,14 +21,14 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/crytic/medusa-geth/common/hexutil"
-	"github.com/crytic/medusa-geth/crypto"
-	"github.com/crytic/medusa-geth/internal/debug"
-	"github.com/crytic/medusa-geth/log"
-	"github.com/crytic/medusa-geth/p2p"
-	"github.com/crytic/medusa-geth/p2p/discover"
-	"github.com/crytic/medusa-geth/p2p/enode"
-	"github.com/crytic/medusa-geth/rpc"
+	"github.com/ethereum/go-ethereum/common/hexutil"
+	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/internal/debug"
+	"github.com/ethereum/go-ethereum/log"
+	"github.com/ethereum/go-ethereum/p2p"
+	"github.com/ethereum/go-ethereum/p2p/discover"
+	"github.com/ethereum/go-ethereum/p2p/enode"
+	"github.com/ethereum/go-ethereum/rpc"
 )
 
 // apis returns the collection of built-in RPC APIs.
@@ -191,7 +191,7 @@ func (api *adminAPI) StartHTTP(host *string, port *int, cors *string, apis *stri
 	}
 	if vhosts != nil {
 		config.Vhosts = nil
-		for _, vhost := range strings.Split(*host, ",") {
+		for _, vhost := range strings.Split(*vhosts, ",") {
 			config.Vhosts = append(config.Vhosts, strings.TrimSpace(vhost))
 		}
 	}

@@ -33,9 +33,9 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/core"
-	"github.com/crytic/medusa-geth/rlp"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core"
+	"github.com/ethereum/go-ethereum/rlp"
 )
 
 type allocItem struct {

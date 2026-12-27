@@ -28,7 +28,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/crytic/medusa-geth/rlp/internal/rlpstruct"
+	"github.com/ethereum/go-ethereum/rlp/internal/rlpstruct"
 	"github.com/holiman/uint256"
 )
 
@@ -90,19 +90,35 @@ func Decode(r io.Reader, val interface{}) error {
 // DecodeBytes parses RLP data from b into val. Please see package-level documentation for
 // the decoding rules. The input must contain exactly one value and no trailing data.
 func DecodeBytes(b []byte, val interface{}) error {
-	r := (*sliceReader)(&b)
+	ss := sliceStreamPool.Get().(*sliceStream)
+	defer ss.release()
 
-	stream := streamPool.Get().(*Stream)
-	defer streamPool.Put(stream)
-
-	stream.Reset(r, uint64(len(b)))
-	if err := stream.Decode(val); err != nil {
+	ss.buf = b
+	ss.Reset(&ss.buf, uint64(len(b)))
+	if err := ss.Decode(val); err != nil {
 		return err
 	}
-	if len(b) > 0 {
+	if len(ss.buf) > 0 {
 		return ErrMoreThanOneValue
 	}
 	return nil
+}
+
+// sliceStream is a Stream together with the reader for DecodeBytes.
+// Keeping the reader in the pooled object avoids an allocation per call.
+type sliceStream struct {
+	Stream
+	buf sliceReader
+}
+
+var sliceStreamPool = sync.Pool{
+	New: func() interface{} { return new(sliceStream) },
+}
+
+func (ss *sliceStream) release() {
+	ss.buf = nil
+	ss.r = nil
+	sliceStreamPool.Put(ss)
 }
 
 type decodeError struct {
@@ -148,9 +164,9 @@ func addErrorContext(err error, ctx string) error {
 }
 
 var (
-	decoderInterface = reflect.TypeOf(new(Decoder)).Elem()
-	bigInt           = reflect.TypeOf(big.Int{})
-	u256Int          = reflect.TypeOf(uint256.Int{})
+	decoderInterface = reflect.TypeFor[Decoder]()
+	bigInt           = reflect.TypeFor[big.Int]()
+	u256Int          = reflect.TypeFor[uint256.Int]()
 )
 
 func makeDecoder(typ reflect.Type, tags rlpstruct.Tags) (dec decoder, err error) {
@@ -166,7 +182,7 @@ func makeDecoder(typ reflect.Type, tags rlpstruct.Tags) (dec decoder, err error)
 		return decodeU256, nil
 	case typ == u256Int:
 		return decodeU256NoPtr, nil
-	case kind == reflect.Ptr:
+	case kind == reflect.Pointer:
 		return makePtrDecoder(typ, tags)
 	case reflect.PointerTo(typ).Implements(decoderInterface):
 		return decodeDecoder, nil
@@ -371,7 +387,7 @@ func decodeByteArray(s *Stream, val reflect.Value) error {
 	if err != nil {
 		return err
 	}
-	slice := byteArrayBytes(val, val.Len())
+	slice := val.Bytes()
 	switch kind {
 	case Byte:
 		if len(slice) == 0 {
@@ -512,7 +528,7 @@ func makeNilPtrDecoder(etype reflect.Type, etypeinfo *typeinfo, ts rlpstruct.Tag
 	}
 }
 
-var ifsliceType = reflect.TypeOf([]interface{}{})
+var ifsliceType = reflect.TypeFor[[]any]()
 
 func decodeInterface(s *Stream, val reflect.Value) error {
 	if val.Type().NumMethod() != 0 {
@@ -936,7 +952,7 @@ func (s *Stream) Decode(val interface{}) error {
 	}
 	rval := reflect.ValueOf(val)
 	rtyp := rval.Type()
-	if rtyp.Kind() != reflect.Ptr {
+	if rtyp.Kind() != reflect.Pointer {
 		return errNoPointer
 	}
 	if rval.IsNil() {

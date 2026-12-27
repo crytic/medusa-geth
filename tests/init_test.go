@@ -30,7 +30,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/crytic/medusa-geth/params"
+	"github.com/ethereum/go-ethereum/params"
 )
 
 var (

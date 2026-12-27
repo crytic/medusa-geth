@@ -25,13 +25,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/crytic/medusa-geth"
-	"github.com/crytic/medusa-geth/accounts"
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/core/types"
-	"github.com/crytic/medusa-geth/crypto"
-	"github.com/crytic/medusa-geth/log"
-	"github.com/karalabe/hid"
+	"github.com/ethereum/go-ethereum"
+	"github.com/ethereum/go-ethereum/accounts"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/log"
+	"github.com/ethereum/hid"
 )
 
 // Maximum time between wallet health checks to detect USB unplugs.
@@ -632,7 +632,7 @@ func (w *wallet) SignTx(account accounts.Account, tx *types.Transaction, chainID
 // data is not supported for Ledger wallets, so this method will always return
 // an error.
 func (w *wallet) SignTextWithPassphrase(account accounts.Account, passphrase string, text []byte) ([]byte, error) {
-	return w.SignText(account, accounts.TextHash(text))
+	return w.SignText(account, text)
 }
 
 // SignTxWithPassphrase implements accounts.Wallet, attempting to sign the given

@@ -22,7 +22,7 @@ import (
 	"math/big"
 	"testing"
 
-	"github.com/crytic/medusa-geth/rpc"
+	"github.com/ethereum/go-ethereum/rpc"
 )
 
 func TestFeeHistory(t *testing.T) {

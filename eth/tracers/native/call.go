@@ -22,14 +22,14 @@ import (
 	"math/big"
 	"sync/atomic"
 
-	"github.com/crytic/medusa-geth/accounts/abi"
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/common/hexutil"
-	"github.com/crytic/medusa-geth/core/tracing"
-	"github.com/crytic/medusa-geth/core/types"
-	"github.com/crytic/medusa-geth/core/vm"
-	"github.com/crytic/medusa-geth/eth/tracers"
-	"github.com/crytic/medusa-geth/params"
+	"github.com/ethereum/go-ethereum/accounts/abi"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common/hexutil"
+	"github.com/ethereum/go-ethereum/core/tracing"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/core/vm"
+	"github.com/ethereum/go-ethereum/eth/tracers"
+	"github.com/ethereum/go-ethereum/params"
 )
 
 //go:generate go run github.com/fjl/gencodec -type callFrame -field-override callFrameMarshaling -out gen_callframe_json.go
@@ -42,8 +42,9 @@ type callLog struct {
 	Address common.Address `json:"address"`
 	Topics  []common.Hash  `json:"topics"`
 	Data    hexutil.Bytes  `json:"data"`
+	Index   hexutil.Uint   `json:"index"`
 	// Position of the log relative to subcalls within the same trace
-	// See https://github.com/crytic/medusa-geth/pull/28389 for details
+	// See https://github.com/ethereum/go-ethereum/pull/28389 for details
 	Position hexutil.Uint `json:"position"`
 }
 
@@ -63,6 +64,17 @@ type callFrame struct {
 	// nil if there are non-empty elements after in the struct.
 	Value            *big.Int `json:"value,omitempty" rlp:"optional"`
 	revertedSnapshot bool
+
+	// From Amsterdam, the root reports transaction settlement. Nested frames
+	// report execution and net state gas for the frame and its descendants.
+	// State gas can be negative when a frame refills more than it charges.
+	RegularGasUsed *uint64  `json:"regularGasUsed,omitempty" rlp:"-"`
+	StateGasUsed   *big.Int `json:"stateGasUsed,omitempty" rlp:"-"`
+	GasRefund      *uint64  `json:"gasRefund,omitempty" rlp:"-"`
+
+	// StateGasReservoir is the EIP-8037 state gas reservoir the frame was
+	// entered with, set from Amsterdam on. Not part of the RLP encoding.
+	StateGasReservoir *uint64 `json:"stateGasReservoir,omitempty" rlp:"-"`
 }
 
 func (f callFrame) TypeString() string {
@@ -102,21 +114,26 @@ func (f *callFrame) processOutput(output []byte, err error, reverted bool) {
 }
 
 type callFrameMarshaling struct {
-	TypeString string `json:"type"`
-	Gas        hexutil.Uint64
-	GasUsed    hexutil.Uint64
-	Value      *hexutil.Big
-	Input      hexutil.Bytes
-	Output     hexutil.Bytes
+	TypeString        string `json:"type"`
+	Gas               hexutil.Uint64
+	GasUsed           hexutil.Uint64
+	RegularGasUsed    *hexutil.Uint64
+	StateGasUsed      *hexutil.Big
+	GasRefund         *hexutil.Uint64
+	Value             *hexutil.Big
+	Input             hexutil.Bytes
+	Output            hexutil.Bytes
+	StateGasReservoir *hexutil.Uint64
 }
 
 type callTracer struct {
-	callstack []callFrame
-	config    callTracerConfig
-	gasLimit  uint64
-	depth     int
-	interrupt atomic.Bool // Atomic flag to signal execution interruption
-	reason    error       // Textual reason for the interruption
+	callstack   []callFrame
+	config      callTracerConfig
+	gasLimit    uint64
+	isAmsterdam bool // whether frames carry an EIP-8037 state gas reservoir
+	depth       int
+	interrupt   atomic.Bool           // Atomic flag to signal execution interruption
+	reason      atomic.Pointer[error] // Reason for the interruption, populated by Stop
 }
 
 type callTracerConfig struct {
@@ -134,9 +151,9 @@ func newCallTracer(ctx *tracers.Context, cfg json.RawMessage, chainConfig *param
 	return &tracers.Tracer{
 		Hooks: &tracing.Hooks{
 			OnTxStart: t.OnTxStart,
-			OnTxEnd:   t.OnTxEnd,
-			OnEnter:   t.OnEnter,
-			OnExit:    t.OnExit,
+			OnTxEndV2: t.OnTxEnd,
+			OnEnterV2: t.OnEnter,
+			OnExitV2:  t.OnExit,
 			OnLog:     t.OnLog,
 		},
 		GetResult: t.GetResult,
@@ -155,7 +172,7 @@ func newCallTracerObject(ctx *tracers.Context, cfg json.RawMessage) (*callTracer
 }
 
 // OnEnter is called when EVM enters a new scope (via call, create or selfdestruct).
-func (t *callTracer) OnEnter(depth int, typ byte, from common.Address, to common.Address, input []byte, gas uint64, value *big.Int) {
+func (t *callTracer) OnEnter(depth int, typ byte, from common.Address, to common.Address, input []byte, gas tracing.Gas, value *big.Int) {
 	t.depth = depth
 	if t.config.OnlyTopCall && depth > 0 {
 		return
@@ -171,20 +188,24 @@ func (t *callTracer) OnEnter(depth int, typ byte, from common.Address, to common
 		From:  from,
 		To:    &toCopy,
 		Input: common.CopyBytes(input),
-		Gas:   gas,
+		Gas:   gas.Execution,
 		Value: value,
 	}
 	if depth == 0 {
 		call.Gas = t.gasLimit
+	}
+	if t.isAmsterdam {
+		reservoir := gas.State
+		call.StateGasReservoir = &reservoir
 	}
 	t.callstack = append(t.callstack, call)
 }
 
 // OnExit is called when EVM exits a scope, even if the scope didn't
 // execute any code.
-func (t *callTracer) OnExit(depth int, output []byte, gasUsed uint64, err error, reverted bool) {
+func (t *callTracer) OnExit(depth int, output []byte, gasLeft tracing.Gas, usage tracing.FrameGasUsage, err error, reverted bool) {
 	if depth == 0 {
-		t.captureEnd(output, gasUsed, err, reverted)
+		t.captureEnd(output, err, reverted)
 		return
 	}
 
@@ -202,13 +223,27 @@ func (t *callTracer) OnExit(depth int, output []byte, gasUsed uint64, err error,
 	t.callstack = t.callstack[:size-1]
 	size -= 1
 
-	call.GasUsed = gasUsed
+	call.GasUsed = gasUsed(call.Gas, gasLeft)
+	if t.isAmsterdam {
+		regular := usage.Execution
+		call.RegularGasUsed = &regular
+		call.StateGasUsed = big.NewInt(usage.State)
+	}
 	call.processOutput(output, err, reverted)
 	// Nest call into parent.
 	t.callstack[size-1].Calls = append(t.callstack[size-1].Calls, call)
 }
 
-func (t *callTracer) captureEnd(output []byte, gasUsed uint64, err error, reverted bool) {
+// gasUsed returns the gas a frame consumed: the gas it was entered with minus
+// the gas left that is returned to the caller.
+func gasUsed(gas uint64, gasLeft tracing.Gas) uint64 {
+	if gas < gasLeft.Execution {
+		return 0
+	}
+	return gas - gasLeft.Execution
+}
+
+func (t *callTracer) captureEnd(output []byte, err error, reverted bool) {
 	if len(t.callstack) != 1 {
 		return
 	}
@@ -217,15 +252,21 @@ func (t *callTracer) captureEnd(output []byte, gasUsed uint64, err error, revert
 
 func (t *callTracer) OnTxStart(env *tracing.VMContext, tx *types.Transaction, from common.Address) {
 	t.gasLimit = tx.Gas()
+	t.isAmsterdam = env.Rules.IsAmsterdam
 }
 
-func (t *callTracer) OnTxEnd(receipt *types.Receipt, err error) {
+func (t *callTracer) OnTxEnd(receipt *types.Receipt, usage *tracing.TxGasUsage, err error) {
 	// Error happened during tx validation.
 	if err != nil {
 		return
 	}
 	if receipt != nil {
 		t.callstack[0].GasUsed = receipt.GasUsed
+	}
+	if usage != nil {
+		t.callstack[0].RegularGasUsed = &usage.Block.Execution
+		t.callstack[0].StateGasUsed = new(big.Int).SetUint64(usage.Block.State)
+		t.callstack[0].GasRefund = &usage.Refund
 	}
 	if t.config.WithLog {
 		// Logs are not emitted when the call fails
@@ -250,6 +291,7 @@ func (t *callTracer) OnLog(log *types.Log) {
 		Address:  log.Address,
 		Topics:   log.Topics,
 		Data:     log.Data,
+		Index:    hexutil.Uint(log.Index),
 		Position: hexutil.Uint(len(t.callstack[len(t.callstack)-1].Calls)),
 	}
 	t.callstack[len(t.callstack)-1].Logs = append(t.callstack[len(t.callstack)-1].Logs, l)
@@ -266,12 +308,15 @@ func (t *callTracer) GetResult() (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	return res, t.reason
+	if p := t.reason.Load(); p != nil {
+		return res, *p
+	}
+	return res, nil
 }
 
 // Stop terminates execution of the tracer at the first opportune moment.
 func (t *callTracer) Stop(err error) {
-	t.reason = err
+	t.reason.Store(&err)
 	t.interrupt.Store(true)
 }
 

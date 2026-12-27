@@ -20,7 +20,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/crytic/medusa-geth/node"
+	"github.com/ethereum/go-ethereum/node"
 )
 
 // SampleLifecycle is a trivial network service that can be attached to a node for

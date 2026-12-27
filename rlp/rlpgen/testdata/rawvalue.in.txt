@@ -2,7 +2,7 @@
 
 package test
 
-import "github.com/crytic/medusa-geth/rlp"
+import "github.com/ethereum/go-ethereum/rlp"
 
 type Test struct {
 	RawValue          rlp.RawValue

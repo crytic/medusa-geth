@@ -17,19 +17,19 @@
 package vm
 
 import (
-	"errors"
-
-	"github.com/crytic/medusa-geth/params"
+	"github.com/ethereum/go-ethereum/params"
 )
 
 // LookupInstructionSet returns the instruction set for the fork configured by
 // the rules.
 func LookupInstructionSet(rules params.Rules) (JumpTable, error) {
 	switch {
-	case rules.IsVerkle:
-		return newCancunInstructionSet(), errors.New("verkle-fork not defined yet")
+	case rules.IsBogota:
+		return newBogotaInstructionSet(), nil
+	case rules.IsAmsterdam:
+		return newAmsterdamInstructionSet(), nil
 	case rules.IsOsaka:
-		return newPragueInstructionSet(), errors.New("osaka-fork not defined yet")
+		return newOsakaInstructionSet(), nil
 	case rules.IsPrague:
 		return newPragueInstructionSet(), nil
 	case rules.IsCancun:
@@ -61,6 +61,11 @@ func LookupInstructionSet(rules params.Rules) (JumpTable, error) {
 // Stack returns the minimum and maximum stack requirements.
 func (op *operation) Stack() (int, int) {
 	return op.minStack, op.maxStack
+}
+
+// Undefined returns true if the opcode is not defined in the instruction set.
+func (op *operation) Undefined() bool {
+	return op.undefined
 }
 
 // HasCost returns true if the opcode has a cost. Opcodes which do _not_ have

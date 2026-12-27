@@ -22,16 +22,16 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/common/math"
-	"github.com/crytic/medusa-geth/consensus/misc/eip4844"
-	"github.com/crytic/medusa-geth/core"
-	"github.com/crytic/medusa-geth/core/types"
-	"github.com/crytic/medusa-geth/core/vm"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common/math"
+	"github.com/ethereum/go-ethereum/consensus/misc/eip4844"
+	"github.com/ethereum/go-ethereum/core"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/core/vm"
 
 	// Force-load native and js packages, to trigger registration
-	_ "github.com/crytic/medusa-geth/eth/tracers/js"
-	_ "github.com/crytic/medusa-geth/eth/tracers/native"
+	_ "github.com/ethereum/go-ethereum/eth/tracers/js"
+	_ "github.com/ethereum/go-ethereum/eth/tracers/native"
 )
 
 // camel converts a snake cased input string into a camel cased output.

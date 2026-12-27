@@ -22,13 +22,13 @@ import (
 	"os"
 	"slices"
 
-	"github.com/crytic/medusa-geth/beacon/blsync"
-	"github.com/crytic/medusa-geth/cmd/utils"
-	"github.com/crytic/medusa-geth/internal/debug"
-	"github.com/crytic/medusa-geth/internal/flags"
-	"github.com/crytic/medusa-geth/log"
-	"github.com/crytic/medusa-geth/node"
-	"github.com/crytic/medusa-geth/rpc"
+	"github.com/ethereum/go-ethereum/beacon/blsync"
+	"github.com/ethereum/go-ethereum/cmd/utils"
+	"github.com/ethereum/go-ethereum/internal/debug"
+	"github.com/ethereum/go-ethereum/internal/flags"
+	"github.com/ethereum/go-ethereum/log"
+	"github.com/ethereum/go-ethereum/node"
+	"github.com/ethereum/go-ethereum/rpc"
 	"github.com/urfave/cli/v2"
 )
 
@@ -43,10 +43,11 @@ func main() {
 		utils.BeaconGenesisRootFlag,
 		utils.BeaconGenesisTimeFlag,
 		utils.BeaconCheckpointFlag,
+		utils.BeaconCheckpointFileFlag,
 		//TODO datadir for optional permanent database
 		utils.MainnetFlag,
 		utils.SepoliaFlag,
-		utils.HoleskyFlag,
+		utils.HoodiFlag,
 		utils.BlsyncApiFlag,
 		utils.BlsyncJWTSecretFlag,
 	},

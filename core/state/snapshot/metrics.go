@@ -16,7 +16,7 @@
 
 package snapshot
 
-import "github.com/crytic/medusa-geth/metrics"
+import "github.com/ethereum/go-ethereum/metrics"
 
 // Metrics in generation
 var (

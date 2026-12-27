@@ -17,9 +17,9 @@
 package sync
 
 import (
-	"github.com/crytic/medusa-geth/beacon/light/request"
-	"github.com/crytic/medusa-geth/beacon/types"
-	"github.com/crytic/medusa-geth/log"
+	"github.com/ethereum/go-ethereum/beacon/light/request"
+	"github.com/ethereum/go-ethereum/beacon/types"
+	"github.com/ethereum/go-ethereum/log"
 )
 
 type headTracker interface {
@@ -105,6 +105,7 @@ func (s *HeadSync) Process(requester request.Requester, events []request.Event) 
 			delete(s.serverHeads, event.Server)
 			delete(s.unvalidatedOptimistic, event.Server)
 			delete(s.unvalidatedFinality, event.Server)
+			delete(s.reqFinalityEpoch, event.Server)
 		}
 	}
 }

@@ -23,17 +23,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/crytic/medusa-geth/internal/cmdtest"
-	"github.com/crytic/medusa-geth/internal/reexec"
-	"github.com/crytic/medusa-geth/rpc"
+	"github.com/ethereum/go-ethereum/internal/cmdtest"
+	"github.com/ethereum/go-ethereum/internal/reexec"
+	"github.com/ethereum/go-ethereum/rpc"
 )
 
 type testgeth struct {
 	*cmdtest.TestCmd
 
 	// template variables for expect
-	Datadir   string
-	Etherbase string
+	Datadir string
 }
 
 func init() {
@@ -74,10 +73,6 @@ func runGeth(t *testing.T, args ...string) *testgeth {
 		case "--datadir":
 			if i < len(args)-1 {
 				tt.Datadir = args[i+1]
-			}
-		case "--miner.etherbase":
-			if i < len(args)-1 {
-				tt.Etherbase = args[i+1]
 			}
 		}
 	}

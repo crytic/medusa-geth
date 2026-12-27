@@ -19,8 +19,8 @@ package simulated
 import (
 	"math/big"
 
-	"github.com/crytic/medusa-geth/eth/ethconfig"
-	"github.com/crytic/medusa-geth/node"
+	"github.com/ethereum/go-ethereum/eth/ethconfig"
+	"github.com/ethereum/go-ethereum/node"
 )
 
 // WithBlockGasLimit configures the simulated backend to target a specific gas limit

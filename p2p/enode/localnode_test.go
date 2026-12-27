@@ -21,10 +21,11 @@ import (
 	"net"
 	"net/netip"
 	"testing"
+	"time"
 
-	"github.com/crytic/medusa-geth/crypto"
-	"github.com/crytic/medusa-geth/p2p/enr"
-	"github.com/crytic/medusa-geth/p2p/netutil"
+	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/p2p/enr"
+	"github.com/ethereum/go-ethereum/p2p/netutil"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -53,7 +54,7 @@ func TestLocalNode(t *testing.T) {
 
 // This test checks that the sequence number is persisted between restarts.
 func TestLocalNodeSeqPersist(t *testing.T) {
-	timestamp := nowMilliseconds()
+	timestamp := uint64(time.Now().UnixMilli())
 
 	ln, db := newLocalNodeForTesting()
 	defer db.Close()

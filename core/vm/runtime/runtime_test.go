@@ -17,7 +17,9 @@
 package runtime
 
 import (
+	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math/big"
 	"os"
@@ -25,21 +27,21 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/crytic/medusa-geth/accounts/abi"
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/consensus"
-	"github.com/crytic/medusa-geth/core"
-	"github.com/crytic/medusa-geth/core/state"
-	"github.com/crytic/medusa-geth/core/tracing"
-	"github.com/crytic/medusa-geth/core/types"
-	"github.com/crytic/medusa-geth/core/vm"
-	"github.com/crytic/medusa-geth/core/vm/program"
-	"github.com/crytic/medusa-geth/eth/tracers"
-	"github.com/crytic/medusa-geth/eth/tracers/logger"
-	"github.com/crytic/medusa-geth/params"
+	"github.com/ethereum/go-ethereum/accounts/abi"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/consensus"
+	"github.com/ethereum/go-ethereum/core"
+	"github.com/ethereum/go-ethereum/core/state"
+	"github.com/ethereum/go-ethereum/core/tracing"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/core/vm"
+	"github.com/ethereum/go-ethereum/core/vm/program"
+	"github.com/ethereum/go-ethereum/eth/tracers"
+	"github.com/ethereum/go-ethereum/eth/tracers/logger"
+	"github.com/ethereum/go-ethereum/params"
 
 	// force-load js tracers to trigger registration
-	_ "github.com/crytic/medusa-geth/eth/tracers/js"
+	_ "github.com/ethereum/go-ethereum/eth/tracers/js"
 )
 
 func TestDefaults(t *testing.T) {
@@ -64,6 +66,21 @@ func TestDefaults(t *testing.T) {
 	}
 	if cfg.BlockNumber == nil {
 		t.Error("expected block number to be non nil")
+	}
+	if cfg.Random == nil {
+		t.Error("expected Random to be non nil")
+	}
+}
+
+func TestDefaultsPreserveRandom(t *testing.T) {
+	h := common.HexToHash("0x01")
+	cfg := &Config{Random: &h}
+	setDefaults(cfg)
+	if cfg.Random == nil {
+		t.Fatal("expected Random to remain non-nil")
+	}
+	if *cfg.Random != h {
+		t.Fatalf("expected Random to be preserved, got %x, want %x", *cfg.Random, h)
 	}
 }
 
@@ -114,7 +131,7 @@ func TestCall(t *testing.T) {
 		byte(vm.PUSH1), 32,
 		byte(vm.PUSH1), 0,
 		byte(vm.RETURN),
-	})
+	}, tracing.CodeChangeUnspecified)
 
 	ret, _, err := Call(address, nil, &Config{State: state})
 	if err != nil {
@@ -150,8 +167,7 @@ func BenchmarkCall(b *testing.B) {
 		b.Fatal(err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		for j := 0; j < 400; j++ {
 			Execute(code, cpurchase, nil)
 			Execute(code, creceived, nil)
@@ -167,7 +183,7 @@ func benchmarkEVM_Create(bench *testing.B, code string) {
 	)
 
 	statedb.CreateAccount(sender)
-	statedb.SetCode(receiver, common.FromHex(code))
+	statedb.SetCode(receiver, common.FromHex(code), tracing.CodeChangeUnspecified)
 	runtimeConfig := Config{
 		Origin:      sender,
 		State:       statedb,
@@ -190,11 +206,9 @@ func benchmarkEVM_Create(bench *testing.B, code string) {
 		EVMConfig: vm.Config{},
 	}
 	// Warm up the intpools and stuff
-	bench.ResetTimer()
-	for i := 0; i < bench.N; i++ {
+	for bench.Loop() {
 		Call(receiver, []byte{}, &runtimeConfig)
 	}
-	bench.StopTimer()
 }
 
 func BenchmarkEVM_CREATE_500(bench *testing.B) {
@@ -232,9 +246,8 @@ func BenchmarkEVM_SWAP1(b *testing.B) {
 
 	b.Run("10k", func(b *testing.B) {
 		contractCode := swapContract(10_000)
-		state.SetCode(contractAddr, contractCode)
-
-		for i := 0; i < b.N; i++ {
+		state.SetCode(contractAddr, contractCode, tracing.CodeChangeUnspecified)
+		for b.Loop() {
 			_, _, err := Call(contractAddr, []byte{}, &Config{State: state})
 			if err != nil {
 				b.Fatal(err)
@@ -263,9 +276,8 @@ func BenchmarkEVM_RETURN(b *testing.B) {
 			b.ReportAllocs()
 
 			contractCode := returnContract(n)
-			state.SetCode(contractAddr, contractCode)
-
-			for i := 0; i < b.N; i++ {
+			state.SetCode(contractAddr, contractCode, tracing.CodeChangeUnspecified)
+			for b.Loop() {
 				ret, _, err := Call(contractAddr, []byte{}, &Config{State: state})
 				if err != nil {
 					b.Fatal(err)
@@ -314,6 +326,18 @@ func (d *dummyChain) GetHeader(h common.Hash, n uint64) *types.Header {
 }
 
 func (d *dummyChain) Config() *params.ChainConfig {
+	return nil
+}
+
+func (d *dummyChain) CurrentHeader() *types.Header {
+	return nil
+}
+
+func (d *dummyChain) GetHeaderByNumber(n uint64) *types.Header {
+	return d.GetHeader(common.Hash{}, n)
+}
+
+func (d *dummyChain) GetHeaderByHash(h common.Hash) *types.Header {
 	return nil
 }
 
@@ -422,17 +446,17 @@ func benchmarkNonModifyingCode(gas uint64, code []byte, name string, tracerCode 
 			byte(vm.PUSH1), 0x00,
 			byte(vm.PUSH1), 0x00,
 			byte(vm.REVERT),
-		})
+		}, tracing.CodeChangeUnspecified)
 	}
 
 	//cfg.State.CreateAccount(cfg.Origin)
 	// set the receiver's (the executing contract) code for execution.
-	cfg.State.SetCode(destination, code)
+	cfg.State.SetCode(destination, code, tracing.CodeChangeUnspecified)
 	Call(destination, nil, cfg)
 
 	b.Run(name, func(b *testing.B) {
 		b.ReportAllocs()
-		for i := 0; i < b.N; i++ {
+		for b.Loop() {
 			Call(destination, nil, cfg)
 		}
 	})
@@ -453,7 +477,7 @@ func BenchmarkSimpleLoop(b *testing.B) {
 		Op(vm.POP).Jump(lbl).Bytes() // pop return value and jump to label
 
 	p, lbl = program.New().Jumpdest()
-	callInexistant := p.
+	callInexistent := p.
 		Call(nil, 0xff, 0, 0, 0, 0, 0).
 		Op(vm.POP).Jump(lbl).Bytes() // pop return value and jump to label
 
@@ -493,7 +517,7 @@ func BenchmarkSimpleLoop(b *testing.B) {
 	benchmarkNonModifyingCode(100000000, callIdentity, "call-identity-100M", "", b)
 	benchmarkNonModifyingCode(100000000, loopingCode, "loop-100M", "", b)
 	benchmarkNonModifyingCode(100000000, loopingCode2, "loop2-100M", "", b)
-	benchmarkNonModifyingCode(100000000, callInexistant, "call-nonexist-100M", "", b)
+	benchmarkNonModifyingCode(100000000, callInexistent, "call-nonexist-100M", "", b)
 	benchmarkNonModifyingCode(100000000, callEOA, "call-EOA-100M", "", b)
 	benchmarkNonModifyingCode(100000000, callRevertingContractWithInput, "call-reverting-100M", "", b)
 
@@ -601,7 +625,7 @@ func TestEip2929Cases(t *testing.T) {
 
 // TestColdAccountAccessCost test that the cold account access cost is reported
 // correctly
-// see: https://github.com/crytic/medusa-geth/issues/22649
+// see: https://github.com/ethereum/go-ethereum/issues/22649
 func TestColdAccountAccessCost(t *testing.T) {
 	for i, tc := range []struct {
 		code []byte
@@ -772,12 +796,12 @@ func TestRuntimeJSTracer(t *testing.T) {
 	for i, jsTracer := range jsTracers {
 		for j, tc := range tests {
 			statedb, _ := state.New(types.EmptyRootHash, state.NewDatabaseForTesting())
-			statedb.SetCode(main, tc.code)
-			statedb.SetCode(common.HexToAddress("0xbb"), calleeCode)
-			statedb.SetCode(common.HexToAddress("0xcc"), calleeCode)
-			statedb.SetCode(common.HexToAddress("0xdd"), calleeCode)
-			statedb.SetCode(common.HexToAddress("0xee"), calleeCode)
-			statedb.SetCode(common.HexToAddress("0xff"), suicideCode)
+			statedb.SetCode(main, tc.code, tracing.CodeChangeUnspecified)
+			statedb.SetCode(common.HexToAddress("0xbb"), calleeCode, tracing.CodeChangeUnspecified)
+			statedb.SetCode(common.HexToAddress("0xcc"), calleeCode, tracing.CodeChangeUnspecified)
+			statedb.SetCode(common.HexToAddress("0xdd"), calleeCode, tracing.CodeChangeUnspecified)
+			statedb.SetCode(common.HexToAddress("0xee"), calleeCode, tracing.CodeChangeUnspecified)
+			statedb.SetCode(common.HexToAddress("0xff"), suicideCode, tracing.CodeChangeUnspecified)
 
 			tracer, err := tracers.DefaultDirectory.New(jsTracer, new(tracers.Context), nil, params.MergedTestChainConfig)
 			if err != nil {
@@ -862,8 +886,8 @@ func BenchmarkTracerStepVsCallFrame(b *testing.B) {
 // delegation designator incurs the correct amount of gas based on the tracer.
 func TestDelegatedAccountAccessCost(t *testing.T) {
 	statedb, _ := state.New(types.EmptyRootHash, state.NewDatabaseForTesting())
-	statedb.SetCode(common.HexToAddress("0xff"), types.AddressToDelegation(common.HexToAddress("0xaa")))
-	statedb.SetCode(common.HexToAddress("0xaa"), program.New().Return(0, 0).Bytes())
+	statedb.SetCode(common.HexToAddress("0xff"), types.AddressToEIP7702Delegation(common.HexToAddress("0xaa")), tracing.CodeChangeUnspecified)
+	statedb.SetCode(common.HexToAddress("0xaa"), program.New().Return(0, 0).Bytes(), tracing.CodeChangeUnspecified)
 
 	for i, tc := range []struct {
 		code []byte
@@ -935,5 +959,268 @@ func TestDelegatedAccountAccessCost(t *testing.T) {
 		if want := tc.want; have != want {
 			t.Fatalf("testcase %d, gas report wrong, step %d, have %d want %d", i, tc.step, have, want)
 		}
+	}
+}
+
+func TestManyLargeStacks(t *testing.T) {
+	// This piece of code will push 512 items to the stack, and then call itself
+	// recursively.
+	code := make([]byte, 10)
+	for i := range code {
+		code[i] = byte(vm.PUSH0)
+	}
+	code = append(code, []byte{
+		byte(vm.ADDRESS), // address to call
+		byte(vm.GAS),
+		byte(vm.CALL),
+	}...)
+
+	main := common.HexToAddress("0xbb")
+	statedb, _ := state.New(types.EmptyRootHash, state.NewDatabaseForTesting())
+	statedb.SetCode(main, code, tracing.CodeChangeUnspecified)
+
+	//tracer := logger.NewJSONLogger(nil, os.Stdout)
+	var tracer *tracing.Hooks
+	_, _, err := Call(main, nil, &Config{
+		GasLimit: 10_000_000,
+		State:    statedb,
+		EVMConfig: vm.Config{
+			Tracer: tracer,
+		}})
+	if err != nil {
+		t.Fatal("didn't expect error", err)
+	}
+}
+
+func BenchmarkLargeDeepStacks(b *testing.B) {
+	// This piece of code will push 512 items to the stack, and then call itself
+	// recursively.
+	code := make([]byte, 512)
+	for i := range code {
+		code[i] = byte(vm.PUSH0)
+	}
+	code = append(code, []byte{
+		byte(vm.ADDRESS), // address to call
+		byte(vm.GAS),
+		byte(vm.CALL),
+	}...)
+	benchmarkNonModifyingCode(10_000_000, code, "deep-large-stacks-10M", "", b)
+}
+
+func BenchmarkShortDeepStacks(b *testing.B) {
+	// This piece of code will push a few items to the stack, and then call itself
+	// recursively.
+	code := make([]byte, 8)
+	for i := range code {
+		code[i] = byte(vm.PUSH0)
+	}
+	code = append(code, []byte{
+		byte(vm.ADDRESS), // address to call
+		byte(vm.GAS),
+		byte(vm.CALL),
+	}...)
+	benchmarkNonModifyingCode(10_000_000, code, "deep-short-stacks-10M", "", b)
+}
+
+// TestTracedCreateAccessList checks that tracing a CREATE or CREATE2, which
+// looks the destination up for the opcode hook before the opcode runs, leaves
+// the block access list exactly as an untraced run does.
+func TestTracedCreateAccessList(t *testing.T) {
+	config := *params.MergedTestChainConfig
+	config.AmsterdamTime = new(uint64)
+
+	var (
+		addr  = common.HexToAddress("0xc0de")
+		rules = config.Rules(big.NewInt(1), true, 0)
+	)
+	for _, tc := range []struct {
+		name string
+		code []byte
+		gas  uint64
+	}{
+		{
+			// A fresh destination is read and charged.
+			name: "create",
+			code: []byte{byte(vm.PUSH1), 0, byte(vm.PUSH1), 0, byte(vm.PUSH1), 0, byte(vm.CREATE), byte(vm.STOP)},
+			gas:  1_000_000,
+		},
+		{
+			// The initcode extends past the memory the hook sees.
+			name: "create2 past memory",
+			code: []byte{byte(vm.PUSH1), 1, byte(vm.PUSH1), 0x40, byte(vm.PUSH1), 0x20, byte(vm.PUSH1), 0, byte(vm.CREATE2), byte(vm.STOP)},
+			gas:  1_000_000,
+		},
+		{
+			// The balance precheck fails, so the destination must not be read.
+			name: "precheck failure",
+			code: []byte{byte(vm.PUSH1), 0, byte(vm.PUSH1), 0, byte(vm.PUSH1), 1, byte(vm.CREATE), byte(vm.STOP)},
+			gas:  1_000_000,
+		},
+		{
+			// The dynamic gas is unaffordable, so the destination must not be read.
+			name: "oog before destination access",
+			code: []byte{byte(vm.PUSH2), 0x80, 0x00, byte(vm.PUSH1), 0, byte(vm.PUSH1), 0, byte(vm.CREATE), byte(vm.STOP)},
+			gas:  params.CreateAccessAmsterdam + 100,
+		},
+	} {
+		var hashes [2]common.Hash
+		for i, traced := range []bool{false, true} {
+			st, _ := state.New(types.EmptyRootHash, state.NewDatabaseForTesting())
+			st.SetCode(addr, tc.code, tracing.CodeChangeUnspecified)
+			cfg := &Config{ChainConfig: &config, State: st, GasLimit: tc.gas}
+			if traced {
+				cfg.EVMConfig.Tracer = logger.NewStructLogger(nil).Hooks()
+			}
+			Call(addr, nil, cfg)
+			hashes[i] = st.Finalise(rules).ToEncodingObj().Hash()
+		}
+		if hashes[0] != hashes[1] {
+			t.Errorf("%s: block access list differs when traced: untraced %x, traced %x", tc.name, hashes[0], hashes[1])
+		}
+	}
+}
+
+// TestSetSelfDelegate checks that Execute, Create and Call write the delegation
+// recorded by SETSELFDELEGATE once their frame ends (EIP-7851).
+func TestSetSelfDelegate(t *testing.T) {
+	config := *params.MergedTestChainConfig
+	config.AmsterdamTime = new(uint64)
+	config.BogotaTime = new(uint64)
+
+	var (
+		x           = common.HexToAddress("0xc0de")
+		set         = common.HexToAddress("0xa1")
+		account     = common.HexToAddress("0x1001")
+		input       = common.LeftPadBytes(x.Bytes(), 32)
+		callAccount = program.New().Mstore(input, 0).Call(nil, account, 0, 0, 32, 0, 0).Bytes()
+	)
+	for _, tc := range []struct {
+		name string
+		run  func(cfg *Config) error
+	}{
+		{"execute", func(cfg *Config) error { _, _, err := Execute(callAccount, nil, cfg); return err }},
+		{"create", func(cfg *Config) error { _, _, _, err := Create(callAccount, cfg); return err }},
+		{"call", func(cfg *Config) error { _, _, err := Call(account, input, cfg); return err }},
+	} {
+		st, _ := state.New(types.EmptyRootHash, state.NewDatabaseForTesting())
+		st.SetCode(set, program.New().Push(0).Op(vm.CALLDATALOAD, vm.SETSELFDELEGATE).Bytes(), tracing.CodeChangeUnspecified)
+		st.SetCode(account, types.AddressToEIP7702Delegation(set), tracing.CodeChangeUnspecified)
+		if err := tc.run(&Config{ChainConfig: &config, State: st}); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if code, want := st.GetCode(account), types.AddressToEIP7851Delegation(x); !bytes.Equal(code, want) {
+			t.Errorf("%s: code %x, want %x", tc.name, code, want)
+		}
+	}
+}
+
+func TestSetSelfDelegateGas(t *testing.T) {
+	const (
+		setupGas  = 2 + 3 // PUSH0 and CALLDATALOAD
+		accessGas = 100
+		writeGas  = 9000
+		gasLimit  = 100_000
+	)
+	config := *params.MergedTestChainConfig
+	config.AmsterdamTime = new(uint64)
+	config.BogotaTime = new(uint64)
+
+	var (
+		account  = common.HexToAddress("0x1001")
+		caller   = common.HexToAddress("0x1002")
+		setter   = common.HexToAddress("0xa1")
+		target   = common.HexToAddress("0xa2")
+		enabled  = types.AddressToEIP7702Delegation(setter)
+		disabled = types.AddressToEIP7851Delegation(setter)
+
+		// A successful SETSELFDELEGATE returns before the trailing RETURN.
+		code = program.New().Push0().Op(vm.CALLDATALOAD, vm.SETSELFDELEGATE).ReturnData([]byte{1}).Bytes()
+	)
+	for _, mode := range []struct {
+		name   string
+		tracer *tracing.Hooks
+	}{
+		{name: "untraced"},
+		{name: "traced", tracer: &tracing.Hooks{}},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			for _, tc := range []struct {
+				name     string
+				initial  []byte
+				gas      uint64
+				wantUsed uint64
+				wantCode []byte
+				wantErr  error
+			}{
+				// Reusing the stored EIP-7851 indicator costs only the access charge.
+				{"same indicator", disabled, gasLimit, setupGas + accessGas, disabled, nil},
+
+				// Switching from EIP-7702 to EIP-7851 costs a write even at the same target.
+				{"disable key without changing target", enabled, gasLimit, setupGas + accessGas + writeGas, disabled, nil},
+
+				// One gas short causes an exceptional halt and preserves the EIP-7702 indicator.
+				{"insufficient write gas", enabled, setupGas + accessGas + writeGas - 1, setupGas + accessGas + writeGas - 1, enabled, vm.ErrOutOfGas},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					st, _ := state.New(types.EmptyRootHash, state.NewDatabaseForTesting())
+					st.SetCode(setter, code, tracing.CodeChangeUnspecified)
+					st.SetCode(account, tc.initial, tracing.CodeChangeUnspecified)
+
+					cfg := &Config{
+						ChainConfig: &config,
+						State:       st,
+						GasLimit:    tc.gas,
+						EVMConfig:   vm.Config{Tracer: mode.tracer},
+					}
+					ret, left, err := Call(account, common.LeftPadBytes(setter.Bytes(), 32), cfg)
+					if !errors.Is(err, tc.wantErr) {
+						t.Fatalf("call error %v, want %v", err, tc.wantErr)
+					}
+					if len(ret) != 0 || tc.gas-left != tc.wantUsed {
+						t.Errorf("call returned %x and used %d gas, want empty output and %d gas", ret, tc.gas-left, tc.wantUsed)
+					}
+					if got := st.GetCode(account); !bytes.Equal(got, tc.wantCode) {
+						t.Errorf("account code %x, want %x", got, tc.wantCode)
+					}
+				})
+			}
+			t.Run("pending indicator", func(t *testing.T) {
+				// The first call sets target. The second either repeats target or
+				// replaces it with setter, the still-visible on-chain delegate.
+				run := func(second common.Address) uint64 {
+					t.Helper()
+					st, _ := state.New(types.EmptyRootHash, state.NewDatabaseForTesting())
+					st.SetCode(setter, code, tracing.CodeChangeUnspecified)
+					st.SetCode(account, disabled, tracing.CodeChangeUnspecified)
+
+					// Call the SETSELFDELEGATE twice:
+					// setter -> target
+					// target -> second
+					prog := program.New()
+					for _, delegate := range []common.Address{target, second} {
+						prog.MstoreSmall(delegate.Bytes(), 0).Call(nil, account, 0, 0, 32, 0, 0).Op(vm.POP)
+					}
+					st.SetCode(caller, prog.Bytes(), tracing.CodeChangeUnspecified)
+
+					cfg := &Config{
+						ChainConfig: &config,
+						State:       st,
+						GasLimit:    gasLimit,
+						EVMConfig:   vm.Config{Tracer: mode.tracer},
+					}
+					_, left, err := Call(caller, nil, cfg)
+					if err != nil {
+						t.Fatalf("call error %v", err)
+					}
+					if got, want := st.GetCode(account), types.AddressToEIP7851Delegation(second); !bytes.Equal(got, want) {
+						t.Errorf("account code %x, want %x", got, want)
+					}
+					return gasLimit - left
+				}
+				if repeated, replaced := run(target), run(setter); replaced != repeated+writeGas {
+					t.Errorf("repeating used %d gas and replacing used %d gas, want difference of %d", repeated, replaced, writeGas)
+				}
+			})
+		})
 	}
 }

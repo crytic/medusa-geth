@@ -24,11 +24,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/crytic/medusa-geth/common"
-	"github.com/crytic/medusa-geth/core/tracing"
-	"github.com/crytic/medusa-geth/core/types"
-	"github.com/crytic/medusa-geth/eth/tracers"
-	"github.com/crytic/medusa-geth/log"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/tracing"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/eth/tracers"
+	"github.com/ethereum/go-ethereum/log"
 )
 
 // fileWritingTracer wraps either a tracer or a logger. On tx start,
@@ -43,6 +43,8 @@ type fileWritingTracer struct {
 
 	// for custom tracing
 	getResult func() (json.RawMessage, error)
+
+	frames []tracing.Gas // entry budgets of the open frames, for the inner exit hook
 }
 
 func (l *fileWritingTracer) Write(p []byte) (n int, err error) {
@@ -56,27 +58,35 @@ func (l *fileWritingTracer) Write(p []byte) (n int, err error) {
 	return n, nil
 }
 
-// newFileWriter creates a set of hooks which wraps inner hooks (typically a logger),
+// newFileWriter creates a tracer which wraps inner hooks (typically a logger),
 // and writes the output to a file, one file per transaction.
-func newFileWriter(baseDir string, innerFn func(out io.Writer) *tracing.Hooks) *tracing.Hooks {
+func newFileWriter(baseDir string, innerFn func(out io.Writer) *tracing.Hooks) *tracers.Tracer {
 	t := &fileWritingTracer{
 		baseDir: baseDir,
 		suffix:  "jsonl",
 	}
 	t.inner = innerFn(t) // instantiate the inner tracer
-	return t.hooks()
+	return &tracers.Tracer{
+		Hooks:     t.hooks(),
+		GetResult: func() (json.RawMessage, error) { return json.RawMessage("{}"), nil },
+		Stop:      func(err error) {},
+	}
 }
 
-// newResultWriter creates a set of hooks wraps and invokes an underlying tracer,
+// newResultWriter creates a tracer that wraps and invokes an underlying tracer,
 // and writes the result (getResult-output) to file, one per transaction.
-func newResultWriter(baseDir string, tracer *tracers.Tracer) *tracing.Hooks {
+func newResultWriter(baseDir string, tracer *tracers.Tracer) *tracers.Tracer {
 	t := &fileWritingTracer{
 		baseDir:   baseDir,
 		getResult: tracer.GetResult,
 		inner:     tracer.Hooks,
 		suffix:    "json",
 	}
-	return t.hooks()
+	return &tracers.Tracer{
+		Hooks:     t.hooks(),
+		GetResult: func() (json.RawMessage, error) { return json.RawMessage("{}"), nil },
+		Stop:      func(err error) {},
+	}
 }
 
 // OnTxStart creates a new output-file specific for this transaction, and invokes
@@ -97,11 +107,9 @@ func (l *fileWritingTracer) OnTxStart(env *tracing.VMContext, tx *types.Transact
 }
 
 // OnTxEnd writes result (if getResult exist), closes any currently open output-file,
-// and invokes the inner OnTxEnd handler.
-func (l *fileWritingTracer) OnTxEnd(receipt *types.Receipt, err error) {
-	if l.inner != nil && l.inner.OnTxEnd != nil {
-		l.inner.OnTxEnd(receipt, err)
-	}
+// and invokes the inner transaction-end handler.
+func (l *fileWritingTracer) OnTxEnd(receipt *types.Receipt, usage *tracing.TxGasUsage, err error) {
+	l.inner.EmitTxEnd(receipt, usage, err)
 	if l.getResult != nil && l.destination != nil {
 		if result, err := l.getResult(); result != nil {
 			json.NewEncoder(l.destination).Encode(result)
@@ -117,36 +125,29 @@ func (l *fileWritingTracer) OnTxEnd(receipt *types.Receipt, err error) {
 func (l *fileWritingTracer) hooks() *tracing.Hooks {
 	return &tracing.Hooks{
 		OnTxStart: l.OnTxStart,
-		OnTxEnd:   l.OnTxEnd,
-		OnEnter: func(depth int, typ byte, from common.Address, to common.Address, input []byte, gas uint64, value *big.Int) {
-			if l.inner != nil && l.inner.OnEnter != nil {
-				l.inner.OnEnter(depth, typ, from, to, input, gas, value)
-			}
+		OnTxEndV2: l.OnTxEnd,
+		OnEnterV2: func(depth int, typ byte, from common.Address, to common.Address, input []byte, gas tracing.Gas, value *big.Int) {
+			l.frames = append(l.frames, gas)
+			l.inner.EmitEnter(depth, typ, from, to, input, gas, value)
 		},
-		OnExit: func(depth int, output []byte, gasUsed uint64, err error, reverted bool) {
-			if l.inner != nil && l.inner.OnExit != nil {
-				l.inner.OnExit(depth, output, gasUsed, err, reverted)
+		OnExitV2: func(depth int, output []byte, gasLeft tracing.Gas, usage tracing.FrameGasUsage, err error, reverted bool) {
+			var gas tracing.Gas
+			if n := len(l.frames); n > 0 {
+				gas, l.frames = l.frames[n-1], l.frames[:n-1]
 			}
+			l.inner.EmitExit(depth, output, gas, gasLeft, usage, err, reverted)
 		},
-		OnOpcode: func(pc uint64, op byte, gas, cost uint64, scope tracing.OpContext, rData []byte, depth int, err error) {
-			if l.inner != nil && l.inner.OnOpcode != nil {
-				l.inner.OnOpcode(pc, op, gas, cost, scope, rData, depth, err)
-			}
+		OnOpcodeV2: func(pc uint64, op byte, gas tracing.Gas, cost tracing.OpCost, scope tracing.OpContext, rData []byte, depth int, err error) {
+			l.inner.EmitOpcode(pc, op, gas, cost, scope, rData, depth, err)
 		},
-		OnFault: func(pc uint64, op byte, gas, cost uint64, scope tracing.OpContext, depth int, err error) {
-			if l.inner != nil && l.inner.OnFault != nil {
-				l.inner.OnFault(pc, op, gas, cost, scope, depth, err)
-			}
+		OnFaultV2: func(pc uint64, op byte, gas tracing.Gas, cost tracing.OpCost, scope tracing.OpContext, depth int, err error) {
+			l.inner.EmitFault(pc, op, gas, cost, scope, depth, err)
 		},
-		OnSystemCallStart: func() {
-			if l.inner != nil && l.inner.OnSystemCallStart != nil {
-				l.inner.OnSystemCallStart()
-			}
+		OnSystemCallStartV2: func(vm *tracing.VMContext) {
+			l.inner.EmitSystemCallStart(vm)
 		},
 		OnSystemCallEnd: func() {
-			if l.inner != nil && l.inner.OnSystemCallEnd != nil {
-				l.inner.OnSystemCallEnd()
-			}
+			l.inner.EmitSystemCallEnd()
 		},
 	}
 }

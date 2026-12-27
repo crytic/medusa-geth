@@ -17,7 +17,7 @@
 package ethclient_test
 
 import (
-	"github.com/crytic/medusa-geth/node"
+	"github.com/ethereum/go-ethereum/node"
 )
 
 var exampleNode *node.Node
