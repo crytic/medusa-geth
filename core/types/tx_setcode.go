@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"crypto/ecdsa"
 	"errors"
+	"math"
 	"math/big"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -29,21 +30,47 @@ import (
 	"github.com/holiman/uint256"
 )
 
-// DelegationPrefix is used by code to denote the account is delegating to
-// another account.
-var DelegationPrefix = []byte{0xef, 0x01, 0x00}
+// DelegationPrefixLength denotes the length of delegation prefix.
+const DelegationPrefixLength = int(3)
 
-// ParseDelegation tries to parse the address from a delegation slice.
+// EIP7702DelegationPrefix is used by code to denote the account is delegating to
+// another account.
+var EIP7702DelegationPrefix = []byte{0xef, 0x01, 0x00}
+
+// EIP7851DelegationPrefix denotes a delegation whose account can no longer be
+// authorized by its ECDSA key.
+var EIP7851DelegationPrefix = []byte{0xef, 0x01, 0x01}
+
+// ParseDelegation tries to parse the address from a delegation slice. It
+// accepts both the EIP-7702 and the EIP-7851 prefix.
 func ParseDelegation(b []byte) (common.Address, bool) {
-	if len(b) != 23 || !bytes.HasPrefix(b, DelegationPrefix) {
-		return common.Address{}, false
-	}
-	return common.BytesToAddress(b[len(DelegationPrefix):]), true
+	return ParseDelegationForFork(b, true)
 }
 
-// AddressToDelegation adds the delegation prefix to the specified address.
-func AddressToDelegation(addr common.Address) []byte {
-	return append(DelegationPrefix, addr.Bytes()...)
+// ParseDelegationForFork parses EIP-7702 indicators and accepts EIP-7851
+// indicators when Bogota is active.
+func ParseDelegationForFork(b []byte, isBogota bool) (common.Address, bool) {
+	if len(b) != 23 || !(bytes.HasPrefix(b, EIP7702DelegationPrefix) || (isBogota && bytes.HasPrefix(b, EIP7851DelegationPrefix))) {
+		return common.Address{}, false
+	}
+	return common.BytesToAddress(b[DelegationPrefixLength:]), true
+}
+
+// IsEIP7702Delegation reports whether b is an EIP-7702 delegation, and not an
+// EIP-7851 one.
+func IsEIP7702Delegation(b []byte) bool {
+	return len(b) == 23 && bytes.HasPrefix(b, EIP7702DelegationPrefix)
+}
+
+// AddressToEIP7702Delegation adds the delegation prefix to the specified address.
+func AddressToEIP7702Delegation(addr common.Address) []byte {
+	return append(EIP7702DelegationPrefix, addr.Bytes()...)
+}
+
+// AddressToEIP7851Delegation adds the EIP-7851 delegation prefix to the
+// specified address.
+func AddressToEIP7851Delegation(addr common.Address) []byte {
+	return append(EIP7851DelegationPrefix, addr.Bytes()...)
 }
 
 // SetCodeTx implements the EIP-7702 transaction type which temporarily installs
@@ -82,19 +109,45 @@ type SetCodeAuthorization struct {
 type authorizationMarshaling struct {
 	ChainID hexutil.U256
 	Nonce   hexutil.Uint64
-	V       hexutil.Uint64
+	V       yParityJSON
 	R       hexutil.U256
 	S       hexutil.U256
 }
 
+// yParityJSON is the JSON encoding of an authorization's y-parity: a hex
+// quantity that must fit in uint8. Values other than 0 or 1 are valid on chain
+// (the authorization is skipped), so they must still decode.
+type yParityJSON uint8
+
+// MarshalText implements encoding.TextMarshaler.
+func (y yParityJSON) MarshalText() ([]byte, error) {
+	return hexutil.Uint64(y).MarshalText()
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (y *yParityJSON) UnmarshalJSON(input []byte) error {
+	var v hexutil.Uint64
+	if err := v.UnmarshalJSON(input); err != nil {
+		return err
+	}
+	if v > math.MaxUint8 {
+		return errYParityOverflow
+	}
+	*y = yParityJSON(v)
+	return nil
+}
+
 // SignSetCode creates a signed the SetCode authorization.
 func SignSetCode(prv *ecdsa.PrivateKey, auth SetCodeAuthorization) (SetCodeAuthorization, error) {
-	sighash := auth.sigHash()
+	sighash := auth.SigHash()
 	sig, err := crypto.Sign(sighash[:], prv)
 	if err != nil {
 		return SetCodeAuthorization{}, err
 	}
-	r, s, _ := decodeSignature(sig)
+	r, s, _, err := decodeSignature(sig)
+	if err != nil {
+		return SetCodeAuthorization{}, err
+	}
 	return SetCodeAuthorization{
 		ChainID: auth.ChainID,
 		Address: auth.Address,
@@ -105,7 +158,8 @@ func SignSetCode(prv *ecdsa.PrivateKey, auth SetCodeAuthorization) (SetCodeAutho
 	}, nil
 }
 
-func (a *SetCodeAuthorization) sigHash() common.Hash {
+// SigHash returns the hash of SetCodeAuthorization for signing.
+func (a *SetCodeAuthorization) SigHash() common.Hash {
 	return prefixedRlpHash(0x05, []any{
 		a.ChainID,
 		a.Address,
@@ -115,7 +169,7 @@ func (a *SetCodeAuthorization) sigHash() common.Hash {
 
 // Authority recovers the the authorizing account of an authorization.
 func (a *SetCodeAuthorization) Authority() (common.Address, error) {
-	sighash := a.sigHash()
+	sighash := a.SigHash()
 	if !crypto.ValidateSignatureValues(a.V, a.R.ToBig(), a.S.ToBig(), true) {
 		return common.Address{}, ErrInvalidSig
 	}
@@ -222,4 +276,21 @@ func (tx *SetCodeTx) encode(b *bytes.Buffer) error {
 
 func (tx *SetCodeTx) decode(input []byte) error {
 	return rlp.DecodeBytes(input, tx)
+}
+
+func (tx *SetCodeTx) sigHash(chainID *big.Int) common.Hash {
+	return prefixedRlpHash(
+		SetCodeTxType,
+		[]any{
+			chainID,
+			tx.Nonce,
+			tx.GasTipCap,
+			tx.GasFeeCap,
+			tx.Gas,
+			tx.To,
+			tx.Value,
+			tx.Data,
+			tx.AccessList,
+			tx.AuthList,
+		})
 }

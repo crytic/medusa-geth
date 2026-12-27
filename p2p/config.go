@@ -35,8 +35,7 @@ type Config struct {
 	// This field must be set to a valid secp256k1 private key.
 	PrivateKey *ecdsa.PrivateKey `toml:"-"`
 
-	// MaxPeers is the maximum number of peers that can be
-	// connected. It must be greater than zero.
+	// MaxPeers is the maximum number of peers that can be connected.
 	MaxPeers int
 
 	// MaxPendingPeers is the maximum number of peers that can be pending in the
@@ -100,7 +99,17 @@ type Config struct {
 	// If the port is zero, the operating system will pick a port. The
 	// ListenAddr field will be updated with the actual address when
 	// the server is started.
-	ListenAddr string
+	ListenAddr     string
+	ListenQUICAddr string
+
+	// MaxBrowserPeers is the maximum number of browser peers, connected over
+	// QUIC. They are budgeted separately from MaxPeers. Zero disables them.
+	MaxBrowserPeers int `toml:",omitempty"`
+
+	// MaxBrowserPeersPerIP limits how many browser peers a single remote IP may
+	// hold, so one source cannot fill the browser budget. Zero means no limit.
+	// LAN and loopback addresses are exempt.
+	MaxBrowserPeersPerIP int `toml:",omitempty"`
 
 	// If DiscAddr is set to a non-nil value, the server will use ListenAddr
 	// for TCP and DiscAddr for the UDP discovery protocol.

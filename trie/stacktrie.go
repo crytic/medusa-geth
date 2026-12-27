@@ -25,11 +25,20 @@ import (
 	"github.com/ethereum/go-ethereum/core/types"
 )
 
+const stackTrieHashPoolSize = 100
+
 var (
 	stPool = sync.Pool{New: func() any { return new(stNode) }}
-	bPool  = newBytesPool(32, 100)
-	_      = types.TrieHasher((*StackTrie)(nil))
+	bPool  = newBytesPool(common.HashLength, stackTrieHashPoolSize)
+	_      = types.ListHasher((*StackTrie)(nil))
 )
+
+// stackTrieHashPool supplies buffers for hashes and embedded nodes.
+// Every buffer returned by get has room for at least common.HashLength bytes.
+type stackTrieHashPool interface {
+	get() []byte
+	put([]byte)
+}
 
 // OnTrieNode is a callback method invoked when a trie node is committed
 // by the stack trie. The node is only committed if it's considered complete.
@@ -47,20 +56,36 @@ type StackTrie struct {
 	root       *stNode
 	h          *hasher
 	last       []byte
+	reverse    bool
 	onTrieNode OnTrieNode
 	kBuf       []byte // buf space used for hex-key during insertions
 	pBuf       []byte // buf space used for path during insertions
+	vPool      *unsafeBytesPool
+	hashPool   stackTrieHashPool
 }
 
-// NewStackTrie allocates and initializes an empty trie. The committed nodes
-// will be discarded immediately if no callback is configured.
+// NewStackTrie creates a trie that accepts keys in strictly ascending order.
+// Committed nodes are discarded immediately if no callback is configured.
 func NewStackTrie(onTrieNode OnTrieNode) *StackTrie {
+	return newStackTrie(onTrieNode, false, bPool)
+}
+
+// NewReverseStackTrie creates a trie that accepts keys in strictly descending
+// order and emits committed nodes in strictly descending path order.
+func NewReverseStackTrie(onTrieNode OnTrieNode) *StackTrie {
+	return newStackTrie(onTrieNode, true, bPool)
+}
+
+func newStackTrie(onTrieNode OnTrieNode, reverse bool, hashPool stackTrieHashPool) *StackTrie {
 	return &StackTrie{
 		root:       stPool.Get().(*stNode),
 		h:          newHasher(false),
+		reverse:    reverse,
 		onTrieNode: onTrieNode,
 		kBuf:       make([]byte, 64),
 		pBuf:       make([]byte, 64),
+		vPool:      newUnsafeBytesPool(300, 20),
+		hashPool:   hashPool,
 	}
 }
 
@@ -74,21 +99,40 @@ func (t *StackTrie) grow(key []byte) {
 }
 
 // Update inserts a (key, value) pair into the stack trie.
+//
+// Note the supplied key value pair is copied and managed internally,
+// they are safe to be modified after this method returns.
 func (t *StackTrie) Update(key, value []byte) error {
 	if len(value) == 0 {
 		return errors.New("trying to insert empty (deletion)")
 	}
 	t.grow(key)
 	k := writeHexKey(t.kBuf, key)
-	if bytes.Compare(t.last, k) >= 0 {
+	return t.update(k, value)
+}
+
+// update inserts a (hex-key, value) pair into the stack trie. The key must be
+// in hex (nibble) form without the terminator flag, and the value must be
+// non-empty. It is shared by Update and the partition builder, which feeds a
+// key with its leading nibble stripped.
+func (t *StackTrie) update(k, value []byte) error {
+	order := bytes.Compare(t.last, k)
+	if t.reverse {
+		if len(k) == 0 || (t.last != nil && order <= 0) {
+			return errors.New("non-descending key order")
+		}
+	} else if order >= 0 {
 		return errors.New("non-ascending key order")
 	}
-	if t.last == nil {
-		t.last = append([]byte{}, k...) // allocate key slice
+	vBuf := t.vPool.get()
+	if cap(vBuf) < len(value) {
+		vBuf = common.CopyBytes(value)
 	} else {
-		t.last = append(t.last[:0], k...) // reuse key slice
+		vBuf = vBuf[:len(value)]
+		copy(vBuf, value)
 	}
-	t.insert(t.root, k, value, t.pBuf[:0])
+	t.insert(t.root, k, vBuf, t.pBuf[:0])
+	t.last = append(t.last[:0], k...)
 	return nil
 }
 
@@ -108,14 +152,16 @@ func (t *StackTrie) TrieKey(key []byte) []byte {
 // stNode represents a node within a StackTrie
 type stNode struct {
 	typ      uint8       // node type (as in branch, ext, leaf)
-	key      []byte      // key chunk covered by this (leaf|ext) node
-	val      []byte      // value contained by this node if it's a leaf
-	children [16]*stNode // list of children (for branch and exts)
+	key      []byte      // exclusive owned key chunk covered by this (leaf|ext) node
+	val      []byte      // exclusive owned value contained by this node (leaf: value; hash: hash)
+	children [16]*stNode // list of children (for branch and ext)
 }
 
-// newLeaf constructs a leaf node with provided node key and value. The key
-// will be deep-copied in the function and safe to modify afterwards, but
-// value is not.
+// newLeaf constructs a leaf node with provided node key and value.
+//
+// The key is deep-copied within the function, so it can be safely modified
+// afterwards. The value is retained directly without copying, as it is
+// exclusively owned by the stackTrie.
 func newLeaf(key, val []byte) *stNode {
 	st := stPool.Get().(*stNode)
 	st.typ = leafNode
@@ -143,12 +189,12 @@ const (
 	hashedNode
 )
 
-func (n *stNode) reset() *stNode {
+func (n *stNode) reset(hashPool stackTrieHashPool) *stNode {
 	if n.typ == hashedNode {
 		// On hashnodes, we 'own' the val: it is guaranteed to be not held
-		// by external caller. Hence, when we arrive here, we can put it back
-		// into the pool
-		bPool.Put(n.val)
+		// by external caller. Hence, when we arrive here, we can put it
+		// back into the pool
+		hashPool.put(n.val)
 	}
 	n.key = n.key[:0]
 	n.val = nil
@@ -172,24 +218,15 @@ func (n *stNode) getDiffIndex(key []byte) int {
 }
 
 // Helper function to that inserts a (key, value) pair into the trie.
-//
-//   - The key is not retained by this method, but always copied if needed.
-//   - The value is retained by this method, as long as the leaf that it represents
-//     remains unhashed. However: it is never modified.
-//   - The path is not retained by this method.
 func (t *StackTrie) insert(st *stNode, key, value []byte, path []byte) {
 	switch st.typ {
 	case branchNode: /* Branch */
 		idx := int(key[0])
 
-		// Unresolve elder siblings
-		for i := idx - 1; i >= 0; i-- {
-			if st.children[i] != nil {
-				if st.children[i].typ != hashedNode {
-					t.hash(st.children[i], append(path, byte(i)))
-				}
-				break
-			}
+		// The previous key identifies the only child that may still be open.
+		// Once insertion moves to another child, finalize the previous one.
+		if prev := t.last[len(path)]; prev != key[0] {
+			t.hash(st.children[prev], append(path, prev))
 		}
 
 		// Add new child
@@ -235,16 +272,14 @@ func (t *StackTrie) insert(st *stNode, key, value []byte, path []byte) {
 		}
 		var p *stNode
 		if diffidx == 0 {
-			// the break is on the first byte, so
-			// the current node is converted into
-			// a branch node.
+			// the break is on the first byte, so the current node
+			// is converted into a branch node.
 			st.children[0] = nil
-			p = st
 			st.typ = branchNode
+			p = st
 		} else {
-			// the common prefix is at least one byte
-			// long, insert a new intermediate branch
-			// node.
+			// the common prefix is at least one byte long, insert
+			// a new intermediate branch node.
 			st.children[0] = stPool.Get().(*stNode)
 			st.children[0].typ = branchNode
 			p = st.children[0]
@@ -280,8 +315,8 @@ func (t *StackTrie) insert(st *stNode, key, value []byte, path []byte) {
 		if diffidx == 0 {
 			// Convert current leaf into a branch
 			st.typ = branchNode
-			p = st
 			st.children[0] = nil
+			p = st
 		} else {
 			// Convert current node into an ext,
 			// and insert a child branch node.
@@ -307,9 +342,7 @@ func (t *StackTrie) insert(st *stNode, key, value []byte, path []byte) {
 		st.val = nil
 
 	case emptyNode: /* Empty */
-		st.typ = leafNode
-		st.key = append(st.key, key...) // deep-copy the key as it's volatile
-		st.val = value
+		*st = *newLeaf(key, value)
 
 	case hashedNode:
 		panic("trying to insert into hash")
@@ -359,7 +392,7 @@ func (t *StackTrie) hash(st *stNode, path []byte) {
 				continue
 			}
 			st.children[i] = nil
-			stPool.Put(child.reset()) // Release child back to pool.
+			stPool.Put(child.reset(t.hashPool)) // Release child back to pool.
 		}
 
 	case extNode:
@@ -374,7 +407,7 @@ func (t *StackTrie) hash(st *stNode, path []byte) {
 		n.encode(t.h.encbuf)
 		blob = t.h.encodedBytes()
 
-		stPool.Put(st.children[0].reset()) // Release child back to pool.
+		stPool.Put(st.children[0].reset(t.hashPool)) // Release child back to pool.
 		st.children[0] = nil
 
 	case leafNode:
@@ -393,18 +426,23 @@ func (t *StackTrie) hash(st *stNode, path []byte) {
 	st.typ = hashedNode
 	st.key = st.key[:0]
 
-	st.val = nil // Release reference to potentially externally held slice.
+	// Release reference to value slice which is exclusively owned
+	// by stackTrie itself.
+	if cap(st.val) > 0 && t.vPool != nil {
+		t.vPool.put(st.val)
+	}
+	st.val = nil
 
 	// Skip committing the non-root node if the size is smaller than 32 bytes
 	// as tiny nodes are always embedded in their parent except root node.
 	if len(blob) < 32 && len(path) > 0 {
-		st.val = bPool.GetWithSize(len(blob))
+		st.val = t.hashPool.get()[:len(blob)]
 		copy(st.val, blob)
 		return
 	}
 	// Write the hash to the 'val'. We allocate a new val here to not mutate
 	// input values.
-	st.val = bPool.GetWithSize(32)
+	st.val = t.hashPool.get()[:common.HashLength]
 	t.h.hashDataTo(st.val, blob)
 
 	// Invoke the callback it's provided. Notably, the path and blob slices are
@@ -418,7 +456,7 @@ func (t *StackTrie) hash(st *stNode, path []byte) {
 // Hash will firstly hash the entire trie if it's still not hashed and then commit
 // all leftover nodes to the associated database. Actually most of the trie nodes
 // have been committed already. The main purpose here is to commit the nodes on
-// right boundary.
+// boundary of the last inserted key.
 func (t *StackTrie) Hash() common.Hash {
 	n := t.root
 	t.hash(n, nil)

@@ -18,15 +18,16 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"regexp"
 	"slices"
 
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core"
 	"github.com/ethereum/go-ethereum/core/rawdb"
+	"github.com/ethereum/go-ethereum/log"
 	"github.com/ethereum/go-ethereum/tests"
 	"github.com/urfave/cli/v2"
 )
@@ -34,34 +35,42 @@ import (
 var blockTestCommand = &cli.Command{
 	Action:    blockTestCmd,
 	Name:      "blocktest",
-	Usage:     "Executes the given blockchain tests",
-	ArgsUsage: "<path>",
+	Usage:     "Executes the given blockchain tests. Filenames can be fed via standard input (batch mode) or as arguments.",
+	ArgsUsage: "<path>...",
 	Flags: slices.Concat([]cli.Flag{
 		DumpFlag,
 		HumanReadableFlag,
 		RunFlag,
 		WitnessCrossCheckFlag,
+		BALSequentialFlag,
+		BALWithholdFlag,
+		CacheNoPrecompileFlag,
+		BALReportFlag,
+		FuzzFlag,
+		WorkersFlag,
 	}, traceFlags),
 }
 
 func blockTestCmd(ctx *cli.Context) error {
-	path := ctx.Args().First()
-	if len(path) == 0 {
-		return errors.New("path argument required")
+	if ctx.Bool(BALReportFlag.Name) {
+		reportExecution(log.Root().Handler(), ctx.Bool(BALWithholdFlag.Name))
 	}
-	var (
-		collected = collectFiles(path)
-		results   []testResult
-	)
-	for _, fname := range collected {
-		r, err := runBlockTest(ctx, fname)
+
+	// If paths are provided, run the tests at those paths.
+	if ctx.Args().Present() {
+		files, err := collectFixtures(ctx.Args().Slice()...)
 		if err != nil {
-			return err
+			return cli.Exit(err, exitIncomplete)
 		}
-		results = append(results, r...)
+		results, err := runFiles(ctx, files, runBlockTest)
+		report(ctx, results)
+		if err != nil {
+			return cli.Exit(err, exitIncomplete)
+		}
+		return failures(results)
 	}
-	report(ctx, results)
-	return nil
+	// Otherwise, read filenames from stdin and execute back-to-back.
+	return runStdin(ctx, runBlockTest)
 }
 
 func runBlockTest(ctx *cli.Context, fname string) ([]testResult, error) {
@@ -71,13 +80,18 @@ func runBlockTest(ctx *cli.Context, fname string) ([]testResult, error) {
 	}
 	var tests map[string]*tests.BlockTest
 	if err = json.Unmarshal(src, &tests); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("unable to read test file %s: %w", fname, err)
 	}
 	re, err := regexp.Compile(ctx.String(RunFlag.Name))
 	if err != nil {
 		return nil, fmt.Errorf("invalid regex -%s: %v", RunFlag.Name, err)
 	}
 	tracer := tracerFromFlags(ctx)
+
+	// Suppress INFO logs during fuzzing
+	if ctx.Bool(FuzzFlag.Name) {
+		discardLogs(ctx)
+	}
 
 	// Pull out keys to sort and ensure tests are run in order.
 	keys := slices.Sorted(maps.Keys(tests))
@@ -88,15 +102,35 @@ func runBlockTest(ctx *cli.Context, fname string) ([]testResult, error) {
 		if !re.MatchString(name) {
 			continue
 		}
+		test := tests[name]
 		result := &testResult{Name: name, Pass: true}
-		if err := tests[name].Run(false, rawdb.HashScheme, ctx.Bool(WitnessCrossCheckFlag.Name), tracer, func(res error, chain *core.BlockChain) {
+		var finalRoot *common.Hash
+		if err := test.Run(false, rawdb.PathScheme, ctx.Bool(WitnessCrossCheckFlag.Name), tracer, runConfig(ctx), func(res error, chain *core.BlockChain) {
 			if ctx.Bool(DumpFlag.Name) {
 				if s, _ := chain.State(); s != nil {
 					result.State = dump(s)
 				}
 			}
+			// Capture final state root for end marker
+			if chain != nil {
+				root := chain.CurrentBlock().Root
+				finalRoot = &root
+			}
 		}); err != nil {
 			result.Pass, result.Error = false, err.Error()
+		}
+
+		// Always assign fork (regardless of pass/fail or tracer)
+		result.Fork = test.Network()
+		// Assign root if test succeeded
+		if result.Pass && finalRoot != nil {
+			result.Root = finalRoot
+		}
+		result.Rejections = test.Rejections
+
+		// When fuzzing, write results after every block
+		if ctx.Bool(FuzzFlag.Name) {
+			report(ctx, []testResult{*result})
 		}
 		results = append(results, *result)
 	}

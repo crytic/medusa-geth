@@ -18,8 +18,11 @@ package core
 
 import (
 	"crypto/ecdsa"
+	"encoding/binary"
+	"errors"
 	"math"
 	"math/big"
+	"reflect"
 	"testing"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -29,16 +32,108 @@ import (
 	"github.com/ethereum/go-ethereum/consensus/misc/eip1559"
 	"github.com/ethereum/go-ethereum/consensus/misc/eip4844"
 	"github.com/ethereum/go-ethereum/core/rawdb"
+	"github.com/ethereum/go-ethereum/core/state"
+	"github.com/ethereum/go-ethereum/core/tracing"
 	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/core/types/bal"
 	"github.com/ethereum/go-ethereum/core/vm"
 	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/crypto/keccak"
 	"github.com/ethereum/go-ethereum/params"
 	"github.com/ethereum/go-ethereum/trie"
 	"github.com/holiman/uint256"
-	"golang.org/x/crypto/sha3"
 )
 
 func u64(val uint64) *uint64 { return &val }
+
+// TestApplyTransactionReceiptFields checks that execution leaves metadata out of
+// mining receipts, while both transaction-end hooks receive fully derived logs.
+func TestApplyTransactionReceiptFields(t *testing.T) {
+	for _, mode := range []string{"consensus", "trace", "traceV2"} {
+		t.Run(mode, func(t *testing.T) {
+			config := params.MergedTestChainConfig
+			key, _ := crypto.HexToECDSA("b71c71a67e1177ad4e901695e1b4b9ee17ae16c6668d313eac2f96dbcda3f291")
+			from := crypto.PubkeyToAddress(key.PublicKey)
+			to := common.HexToAddress("0xc0de")
+			statedb, err := state.New(types.EmptyRootHash, state.NewDatabaseForTesting())
+			if err != nil {
+				t.Fatal(err)
+			}
+			statedb.SetBalance(from, uint256.NewInt(1_000_000_000), tracing.BalanceChangeUnspecified)
+			statedb.SetCode(to, common.FromHex("0x60006000a000"), tracing.CodeChangeUnspecified)
+			header := &types.Header{
+				Number: big.NewInt(1), Time: 1, GasLimit: 1_000_000,
+				BaseFee: big.NewInt(1), Difficulty: new(big.Int),
+			}
+			blockHash := common.Hash{1}
+			signer := types.MakeSigner(config, header.Number, header.Time)
+			var (
+				hooks  *tracing.Hooks
+				traced []*types.Receipt
+			)
+			onEnd := func(receipt *types.Receipt, err error) {
+				if err != nil {
+					t.Fatal(err)
+				}
+				traced = append(traced, receipt)
+			}
+			switch mode {
+			case "trace":
+				hooks = &tracing.Hooks{OnTxEnd: onEnd}
+			case "traceV2":
+				hooks = &tracing.Hooks{OnTxEndV2: func(receipt *types.Receipt, _ *tracing.TxGasUsage, err error) {
+					onEnd(receipt, err)
+				}}
+			}
+			blockContext := NewEVMBlockContext(header, &BlockChain{chainConfig: config}, new(common.Address))
+			evm := vm.NewEVM(blockContext, statedb, config, vm.Config{Tracer: hooks})
+			defer evm.Release()
+			gp := NewGasPool(header.GasLimit)
+			for i := range 2 {
+				tx := types.MustSignNewTx(key, signer, &types.LegacyTx{
+					Nonce: uint64(i), To: &to, Gas: 100_000, GasPrice: big.NewInt(2),
+				})
+				msg, err := TransactionToMessage(tx, signer, header.BaseFee)
+				if err != nil {
+					t.Fatal(err)
+				}
+				statedb.SetTxContext(tx.Hash(), i, uint32(i+1))
+				receipt, _, err := ApplyTransactionWithEVM(t.Context(), msg, gp, statedb, header.Number, blockHash, header.Time, tx, evm)
+				if err != nil {
+					t.Fatal(err)
+				}
+				// Intrinsic gas, two PUSH1s and one empty LOG0.
+				const gasUsed = 21_000 + 6 + 375
+				want := &types.Receipt{
+					Type: types.LegacyTxType, Status: types.ReceiptStatusSuccessful,
+					CumulativeGasUsed: uint64(i+1) * gasUsed,
+					GasUsed:           gasUsed,
+					Logs:              []*types.Log{{Address: to}},
+				}
+				want.Bloom = types.CreateBloom(want)
+				if mode != "consensus" {
+					want.DeriveFields(signer, types.DeriveReceiptContext{
+						BlockHash: blockHash, BlockNumber: 1, BlockTime: header.Time,
+						BaseFee: header.BaseFee, GasUsed: gasUsed, LogIndex: uint(i), Tx: tx, TxIndex: uint(i),
+					})
+					if len(traced) != i+1 || traced[i] != receipt {
+						t.Fatal("transaction-end hook did not receive the completed receipt")
+					}
+				}
+				if len(receipt.Logs) != 1 || len(receipt.Logs[0].Topics) != 0 || len(receipt.Logs[0].Data) != 0 {
+					t.Fatalf("receipt %d does not contain one empty LOG0: %+v", i, receipt.Logs)
+				}
+				// Empty topics and data have the same encoding whether nil or allocated.
+				have, haveLog := *receipt, *receipt.Logs[0]
+				haveLog.Topics, haveLog.Data = nil, nil
+				have.Logs = []*types.Log{&haveLog}
+				if !reflect.DeepEqual(&have, want) {
+					t.Fatalf("receipt %d mismatch:\nhave %+v, log %+v\nwant %+v, log %+v", i, have, haveLog, want, want.Logs[0])
+				}
+			}
+		})
+	}
+}
 
 // TestStateProcessorErrors tests the output from the 'core' errors
 // as defined in core/error.go. These errors are generated when the
@@ -114,7 +209,7 @@ func TestStateProcessorErrors(t *testing.T) {
 			db    = rawdb.NewMemoryDatabase()
 			gspec = &Genesis{
 				Config: config,
-				Alloc: types.GenesisAlloc{
+				Alloc: withSystemContracts(types.GenesisAlloc{
 					common.HexToAddress("0x71562b71999873DB5b286dF957af199Ec94617F7"): types.Account{
 						Balance: big.NewInt(1000000000000000000), // 1 ether
 						Nonce:   0,
@@ -123,9 +218,9 @@ func TestStateProcessorErrors(t *testing.T) {
 						Balance: big.NewInt(1000000000000000000), // 1 ether
 						Nonce:   math.MaxUint64,
 					},
-				},
+				}),
 			}
-			blockchain, _  = NewBlockChain(db, nil, gspec, nil, beacon.New(ethash.NewFaker()), vm.Config{}, nil)
+			blockchain, _  = NewBlockChain(db, gspec, beacon.New(ethash.NewFaker()), nil)
 			tooBigInitCode = [params.MaxInitCodeSize + 1]byte{}
 		)
 
@@ -133,6 +228,7 @@ func TestStateProcessorErrors(t *testing.T) {
 		bigNumber := new(big.Int).SetBytes(common.MaxHash.Bytes())
 		tooBigNumber := new(big.Int).Set(bigNumber)
 		tooBigNumber.Add(tooBigNumber, common.Big1)
+		gasLimit := blockchain.CurrentHeader().GasLimit
 		for i, tt := range []struct {
 			txs  []*types.Transaction
 			want string
@@ -158,9 +254,9 @@ func TestStateProcessorErrors(t *testing.T) {
 			},
 			{ // ErrGasLimitReached
 				txs: []*types.Transaction{
-					makeTx(key1, 0, common.Address{}, big.NewInt(0), 21000000, big.NewInt(875000000), nil),
+					makeTx(key1, 0, common.Address{}, big.NewInt(0), gasLimit+1, big.NewInt(875000000), nil),
 				},
-				want: "could not apply tx 0 [0xbd49d8dadfd47fb846986695f7d4da3f7b2c48c8da82dbc211a26eb124883de9]: gas limit reached",
+				want: "could not apply tx 0 [0xd0fb3ea181e800cd55c4637c55c1f2f78137efb6bb9723e50bda3cad97208db2]: gas limit reached",
 			},
 			{ // ErrInsufficientFundsForTransfer
 				txs: []*types.Transaction{
@@ -186,9 +282,9 @@ func TestStateProcessorErrors(t *testing.T) {
 			},
 			{ // ErrGasLimitReached
 				txs: []*types.Transaction{
-					makeTx(key1, 0, common.Address{}, big.NewInt(0), params.TxGas*1000, big.NewInt(875000000), nil),
+					makeTx(key1, 0, common.Address{}, big.NewInt(0), gasLimit+1, big.NewInt(875000000), nil),
 				},
-				want: "could not apply tx 0 [0xbd49d8dadfd47fb846986695f7d4da3f7b2c48c8da82dbc211a26eb124883de9]: gas limit reached",
+				want: "could not apply tx 0 [0xd0fb3ea181e800cd55c4637c55c1f2f78137efb6bb9723e50bda3cad97208db2]: gas limit reached",
 			},
 			{ // ErrFeeCapTooLow
 				txs: []*types.Transaction{
@@ -255,7 +351,14 @@ func TestStateProcessorErrors(t *testing.T) {
 				},
 				want: "could not apply tx 0 [0xc18d10f4c809dbdfa1a074c3300de9bc4b7f16a20f0ec667f6f67312b71b956a]: EIP-7702 transaction with empty auth list (sender 0x71562b71999873DB5b286dF957af199Ec94617F7)",
 			},
-			// ErrSetCodeTxCreate cannot be tested: it is impossible to create a SetCode-tx with nil `to`.
+			// ErrSetCodeTxCreate cannot be tested here: it is impossible to create a SetCode-tx with nil `to`.
+			// The EstimateGas API tests test this case.
+			{ // ErrGasLimitTooHigh
+				txs: []*types.Transaction{
+					makeTx(key1, 0, common.Address{}, big.NewInt(0), params.MaxTxGas+1, big.NewInt(875000000), nil),
+				},
+				want: "could not apply tx 0 [0x16505812a6da0b0150593e4d4eb90190ba64816a04b27d19ca926ebd6aff8aa0]: transaction gas limit too high (cap: 16777216, tx: 16777217)",
+			},
 		} {
 			block := GenerateBadBlock(gspec.ToBlock(), beacon.New(ethash.NewFaker()), tt.txs, gspec.Config, false)
 			_, err := blockchain.InsertChain(types.Blocks{block})
@@ -292,7 +395,7 @@ func TestStateProcessorErrors(t *testing.T) {
 					},
 				},
 			}
-			blockchain, _ = NewBlockChain(db, nil, gspec, nil, ethash.NewFaker(), vm.Config{}, nil)
+			blockchain, _ = NewBlockChain(db, gspec, ethash.NewFaker(), nil)
 		)
 		defer blockchain.Stop()
 		for i, tt := range []struct {
@@ -323,15 +426,15 @@ func TestStateProcessorErrors(t *testing.T) {
 			db    = rawdb.NewMemoryDatabase()
 			gspec = &Genesis{
 				Config: config,
-				Alloc: types.GenesisAlloc{
+				Alloc: withSystemContracts(types.GenesisAlloc{
 					common.HexToAddress("0x71562b71999873DB5b286dF957af199Ec94617F7"): types.Account{
 						Balance: big.NewInt(1000000000000000000), // 1 ether
 						Nonce:   0,
 						Code:    common.FromHex("0xB0B0FACE"),
 					},
-				},
+				}),
 			}
-			blockchain, _ = NewBlockChain(db, nil, gspec, nil, beacon.New(ethash.NewFaker()), vm.Config{}, nil)
+			blockchain, _ = NewBlockChain(db, gspec, beacon.New(ethash.NewFaker()), nil)
 		)
 		defer blockchain.Stop()
 		for i, tt := range []struct {
@@ -353,6 +456,44 @@ func TestStateProcessorErrors(t *testing.T) {
 			if have, want := err.Error(), tt.want; have != want {
 				t.Errorf("test %d:\nhave \"%v\"\nwant \"%v\"\n", i, have, want)
 			}
+		}
+	}
+	// ErrSenderNoEOA before Prague, for a sender with an EIP-7702 delegation designator
+	{
+		cancunConfig := *config
+		cancunConfig.PragueTime = nil
+		cancunConfig.BlobScheduleConfig = &params.BlobScheduleConfig{Cancun: params.DefaultCancunBlobConfig}
+
+		var (
+			db    = rawdb.NewMemoryDatabase()
+			gspec = &Genesis{
+				Config: &cancunConfig,
+				Alloc: withSystemContracts(types.GenesisAlloc{
+					common.HexToAddress("0x71562b71999873DB5b286dF957af199Ec94617F7"): types.Account{
+						Balance: big.NewInt(1000000000000000000), // 1 ether
+						Nonce:   0,
+						Code:    types.AddressToEIP7702Delegation(common.HexToAddress("0xaaaa")),
+					},
+				}),
+			}
+			blockchain, _ = NewBlockChain(db, gspec, beacon.New(ethash.NewFaker()), nil)
+			cancunSigner  = types.LatestSigner(&cancunConfig)
+		)
+		defer blockchain.Stop()
+
+		tx, _ := types.SignTx(types.NewTx(&types.DynamicFeeTx{
+			ChainID:   cancunConfig.ChainID,
+			Nonce:     0,
+			GasTipCap: big.NewInt(0),
+			GasFeeCap: big.NewInt(875000000),
+			Gas:       params.TxGas,
+			To:        &common.Address{},
+			Value:     big.NewInt(0),
+		}), cancunSigner, key1)
+		block := GenerateBadBlock(gspec.ToBlock(), beacon.New(ethash.NewFaker()), types.Transactions{tx}, gspec.Config, false)
+		_, err := blockchain.InsertChain(types.Blocks{block})
+		if !errors.Is(err, ErrSenderNoEOA) {
+			t.Fatalf("block import error mismatch: have %v, want %v", err, ErrSenderNoEOA)
 		}
 	}
 }
@@ -391,7 +532,7 @@ func GenerateBadBlock(parent *types.Block, engine consensus.Engine, txs types.Tr
 	var receipts []*types.Receipt
 	// The post-state result doesn't need to be correct (this is a bad block), but we do need something there
 	// Preferably something unique. So let's use a combo of blocknum + txhash
-	hasher := sha3.NewLegacyKeccak256()
+	hasher := keccak.NewLegacyKeccak256()
 	hasher.Write(header.Number.Bytes())
 	var cumulativeGas uint64
 	var nBlobs int
@@ -415,10 +556,47 @@ func GenerateBadBlock(parent *types.Block, engine consensus.Engine, txs types.Tr
 		beaconRoot := common.HexToHash("0xbeac00")
 		header.ParentBeaconRoot = &beaconRoot
 	}
+	if config.IsAmsterdam(header.Number, header.Time) {
+		header.SlotNumber = new(uint64)
+	}
 	// Assemble and return the final block for sealing
 	body := &types.Body{Transactions: txs}
 	if config.IsShanghai(header.Number, header.Time) {
 		body.Withdrawals = []*types.Withdrawal{}
 	}
 	return types.NewBlock(header, body, receipts, trie.NewStackTrie(nil))
+}
+
+func TestProcessParentBlockHash(t *testing.T) {
+	// This test uses blocks where,
+	// block 1 parent hash is 0x0100....
+	// block 2 parent hash is 0x0200....
+	// etc
+	statedb, _ := state.New(types.EmptyRootHash, state.NewDatabaseForTesting())
+	statedb.SetNonce(params.HistoryStorageAddress, 1, tracing.NonceChangeUnspecified)
+	statedb.SetCode(params.HistoryStorageAddress, params.HistoryStorageCode, tracing.CodeChangeUnspecified)
+	// Process n blocks, from 1 .. num
+	var num = 2
+	for i := 1; i <= num; i++ {
+		header := &types.Header{ParentHash: common.Hash{byte(i)}, Number: big.NewInt(int64(i)), Difficulty: new(big.Int)}
+		chainConfig := params.MergedTestChainConfig
+		vmContext := NewEVMBlockContext(header, &BlockChain{chainConfig: chainConfig}, new(common.Address))
+		evm := vm.NewEVM(vmContext, statedb, chainConfig, vm.Config{})
+		ProcessParentBlockHash(header.ParentHash, evm, bal.NewConstructionBlockAccessList())
+	}
+	// Read block hashes for block 0 .. num-1
+	for i := range num {
+		have, want := getContractStoredBlockHash(statedb, uint64(i)), common.Hash{byte(i + 1)}
+		if have != want {
+			t.Errorf("block %d, have parent hash %v, want %v", i, have, want)
+		}
+	}
+}
+
+// getContractStoredBlockHash is a utility method which reads the stored parent blockhash for block 'number'
+func getContractStoredBlockHash(statedb *state.StateDB, number uint64) common.Hash {
+	ringIndex := number % params.HistoryServeWindow
+	var key common.Hash
+	binary.BigEndian.PutUint64(key[24:], ringIndex)
+	return statedb.GetState(params.HistoryStorageAddress, key)
 }

@@ -17,6 +17,7 @@
 package override
 
 import (
+	"errors"
 	"maps"
 	"testing"
 
@@ -26,6 +27,7 @@ import (
 	"github.com/ethereum/go-ethereum/core/state"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/core/vm"
+	"github.com/ethereum/go-ethereum/rpc"
 	"github.com/ethereum/go-ethereum/triedb"
 )
 
@@ -34,6 +36,10 @@ type precompileContract struct{}
 func (p *precompileContract) RequiredGas(input []byte) uint64 { return 0 }
 
 func (p *precompileContract) Run(input []byte) ([]byte, error) { return nil, nil }
+
+func (p *precompileContract) Name() string {
+	panic("implement me")
+}
 
 func TestStateOverrideMovePrecompile(t *testing.T) {
 	db := state.NewDatabase(triedb.NewDatabase(rawdb.NewMemoryDatabase(), nil), nil)
@@ -116,6 +122,43 @@ func TestStateOverrideMovePrecompile(t *testing.T) {
 			if _, ok := cpy[k]; !ok {
 				t.Errorf("test %d: precompile not found: %s", i, k.String())
 			}
+		}
+	}
+}
+
+func TestStateOverrideConflictingStorage(t *testing.T) {
+	db := state.NewDatabase(triedb.NewDatabase(rawdb.NewMemoryDatabase(), nil), nil)
+	statedb, err := state.New(types.EmptyRootHash, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	overrides := StateOverride{
+		common.Address{}: {State: map[common.Hash]common.Hash{}, StateDiff: map[common.Hash]common.Hash{}},
+	}
+	err = overrides.Apply(statedb, nil)
+	var rpcErr rpc.Error
+	if !errors.As(err, &rpcErr) || rpcErr.ErrorCode() != -32602 {
+		t.Fatalf("want RPC error -32602, have %v", err)
+	}
+}
+
+func TestBlockOverridesUnsupported(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		overrides BlockOverrides
+	}{
+		{"beaconRoot", BlockOverrides{BeaconRoot: &common.Hash{}}},
+		{"withdrawals", BlockOverrides{Withdrawals: &types.Withdrawals{{Index: 1, Amount: 1}}}},
+		{"empty withdrawals", BlockOverrides{Withdrawals: &types.Withdrawals{}}},
+	} {
+		err := tt.overrides.Apply(&vm.BlockContext{})
+		var rpcErr rpc.Error
+		if !errors.As(err, &rpcErr) {
+			t.Errorf("%s: want rpc error, have %v", tt.name, err)
+			continue
+		}
+		if code := rpcErr.ErrorCode(); code != -32602 {
+			t.Errorf("%s: want error code -32602, have %d", tt.name, code)
 		}
 	}
 }

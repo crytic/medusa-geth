@@ -22,7 +22,6 @@ import (
 	"sync"
 
 	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/trie/trienode"
 )
 
 // layerTree is a group of state layers identified by the state root.
@@ -31,29 +30,52 @@ import (
 // thread-safe to use. However, callers need to ensure the thread-safety
 // of the referenced layer by themselves.
 type layerTree struct {
-	lock   sync.RWMutex
+	base   *diskLayer
 	layers map[common.Hash]layer
+	index  *layerIndex // Index locating the diff layers holding an entry
+	lock   sync.RWMutex
 }
 
 // newLayerTree constructs the layerTree with the given head layer.
 func newLayerTree(head layer) *layerTree {
 	tree := new(layerTree)
-	tree.reset(head)
+	tree.init(head)
 	return tree
 }
 
-// reset initializes the layerTree by the given head layer.
-// All the ancestors will be iterated out and linked in the tree.
-func (tree *layerTree) reset(head layer) {
+// init initializes the layerTree by the given head layer.
+func (tree *layerTree) init(head layer) {
 	tree.lock.Lock()
 	defer tree.lock.Unlock()
 
-	var layers = make(map[common.Hash]layer)
-	for head != nil {
-		layers[head.rootHash()] = head
-		head = head.parentLayer()
+	var (
+		current = head
+		diffs   []*diffLayer
+	)
+	tree.layers = make(map[common.Hash]layer)
+	for {
+		tree.layers[current.rootHash()] = current
+		if dl, ok := current.(*diffLayer); ok {
+			diffs = append(diffs, dl)
+		}
+		parent := current.parentLayer()
+		if parent == nil {
+			break
+		}
+		current = parent
 	}
-	tree.layers = layers
+	tree.base = current.(*diskLayer) // panic if it's not a disk layer
+
+	// Reject the layers beyond the span of the index, never happens in practice
+	// as the diff layers are capped far below
+	if len(diffs) > 0 && diffs[0].id > tree.base.id+indexSlots {
+		panic(fmt.Sprintf("too many diff layers, id: %d, base: %d", diffs[0].id, tree.base.id))
+	}
+	// Index the diff layers in the order of creation
+	tree.index = newLayerIndex(tree.base.id)
+	for i := len(diffs) - 1; i >= 0; i-- {
+		tree.index.schedule(indexTask{layer: diffs[i]})
+	}
 }
 
 // get retrieves a layer belonging to the given state root.
@@ -84,7 +106,7 @@ func (tree *layerTree) len() int {
 }
 
 // add inserts a new layer into the tree if it can be linked to an existing old parent.
-func (tree *layerTree) add(root common.Hash, parentRoot common.Hash, block uint64, nodes *trienode.MergedNodeSet, states *StateSetWithOrigin) error {
+func (tree *layerTree) add(root common.Hash, parentRoot common.Hash, block uint64, nodes *nodeSetWithOrigin, states *StateSetWithOrigin) error {
 	// Reject noop updates to avoid self-loops. This is a special case that can
 	// happen for clique networks and proof-of-stake networks where empty blocks
 	// don't modify the state (0 block subsidy).
@@ -94,15 +116,30 @@ func (tree *layerTree) add(root common.Hash, parentRoot common.Hash, block uint6
 	if root == parentRoot {
 		return errors.New("layer cycle")
 	}
+	// If a layer with this root already exists, skip the insertion. Fork blocks
+	// can produce the same state root as the canonical block (same parent, same
+	// coinbase, zero txs); overwriting tree.layers[root] would corrupt the parent
+	// chain for any child layers already built on top of the existing one.
+	if tree.get(root) != nil {
+		return nil
+	}
 	parent := tree.get(parentRoot)
 	if parent == nil {
 		return fmt.Errorf("triedb parent [%#x] layer missing", parentRoot)
 	}
-	l := parent.update(root, parent.stateID()+1, block, newNodeSet(nodes.Flatten()), states)
+	l := parent.update(root, parent.stateID()+1, block, nodes, states)
 
 	tree.lock.Lock()
+	defer tree.lock.Unlock()
+
+	// Reject the layer beyond the span of the index, never happens in practice
+	// as the diff layers are capped far below
+	if l.stateID() > tree.base.id+indexSlots {
+		return fmt.Errorf("too many diff layers, id: %d, base: %d", l.stateID(), tree.base.id)
+	}
+	// Link the given layer into the layer set and schedule the indexing
 	tree.layers[l.rootHash()] = l
-	tree.lock.Unlock()
+	tree.index.schedule(indexTask{layer: l})
 	return nil
 }
 
@@ -127,8 +164,13 @@ func (tree *layerTree) cap(root common.Hash, layers int) error {
 		if err != nil {
 			return err
 		}
-		// Replace the entire layer tree with the flat base
-		tree.layers = map[common.Hash]layer{base.rootHash(): base}
+		tree.base = base
+
+		// Reset the layer tree with the single new disk layer
+		tree.layers = map[common.Hash]layer{
+			base.rootHash(): base,
+		}
+		tree.index = newLayerIndex(base.id)
 		return nil
 	}
 	// Dive until we run out of layers or reach the persistent database
@@ -143,6 +185,10 @@ func (tree *layerTree) cap(root common.Hash, layers int) error {
 	}
 	// We're out of layers, flatten anything below, stopping if it's the disk or if
 	// the memory limit is not yet exceeded.
+	var (
+		err     error
+		newBase *diskLayer
+	)
 	switch parent := diff.parentLayer().(type) {
 	case *diskLayer:
 		return nil
@@ -152,14 +198,30 @@ func (tree *layerTree) cap(root common.Hash, layers int) error {
 		// parent is linked correctly.
 		diff.lock.Lock()
 
-		base, err := parent.persist(false)
+		// Replace the original parent layer with new disk layer. The procedure
+		// can be illustrated as below:
+		//
+		// Before change:
+		//     Chain:
+		//        C1->C2->C3->C4 (HEAD)
+		//          ->C2'->C3'->C4'
+		//
+		// After change:
+		//     Chain:
+		//        (a) C3->C4 (HEAD)
+		//		  (b) C1->C2
+		//		        ->C2'->C3'->C4'
+		// The original C3 is replaced by the new base (with root C3)
+		// Dangling layers in (b) will be removed later
+		newBase, err = parent.persist(false)
 		if err != nil {
 			diff.lock.Unlock()
 			return err
 		}
-		tree.layers[base.rootHash()] = base
-		diff.parent = base
+		tree.layers[newBase.rootHash()] = newBase
 
+		// Link the new parent and release the lock
+		diff.parent = newBase
 		diff.lock.Unlock()
 
 	default:
@@ -175,17 +237,18 @@ func (tree *layerTree) cap(root common.Hash, layers int) error {
 	}
 	var remove func(root common.Hash)
 	remove = func(root common.Hash) {
+		// Unlink the layer from the layer tree and cascade to its children
 		delete(tree.layers, root)
 		for _, child := range children[root] {
 			remove(child)
 		}
 		delete(children, root)
 	}
-	for root, layer := range tree.layers {
-		if dl, ok := layer.(*diskLayer); ok && dl.isStale() {
-			remove(root)
-		}
-	}
+	remove(tree.base.rootHash()) // remove the old/stale disk layer
+	tree.base = newBase          // update the base layer with newly constructed one
+
+	// Clear the index for the persisted layers
+	tree.index.schedule(indexTask{base: newBase.id})
 	return nil
 }
 
@@ -194,17 +257,131 @@ func (tree *layerTree) bottom() *diskLayer {
 	tree.lock.RLock()
 	defer tree.lock.RUnlock()
 
-	if len(tree.layers) == 0 {
-		return nil // Shouldn't happen, empty tree
+	return tree.base
+}
+
+// lookup returns the layer holding the entry with the given bloom key in the
+// specified state, along with its distance from the state, or the disk layer if
+// no diff layer holds it. has reports whether a diff layer holds the entry, it's
+// consulted only for the layers whose filter fails to rule the key out.
+func (tree *layerTree) lookup(state common.Hash, key uint64, has func(*diffLayer) bool) (layer, int, error) {
+	// Hold the read lock to prevent the unexpected layer changes, the parent
+	// links are stable with the lock held
+	tree.lock.RLock()
+	defer tree.lock.RUnlock()
+
+	l := tree.layers[state]
+	if l == nil {
+		return nil, 0, fmt.Errorf("[%#x] %w", state, errSnapshotStale)
 	}
-	// pick a random one as the entry point
-	var current layer
-	for _, layer := range tree.layers {
-		current = layer
-		break
+	var found layer = tree.base
+	if dl := tree.lookupDiff(l, key, has); dl != nil {
+		found = dl
 	}
-	for current.parentLayer() != nil {
-		current = current.parentLayer()
+	var depth int
+	if top := l.stateID(); top > found.stateID() {
+		depth = int(top - found.stateID())
 	}
-	return current.(*diskLayer)
+	return found, depth, nil
+}
+
+// lookupDiff returns the newest diff layer at or below the given layer holding
+// the entry with the given bloom key, nil if none of the diff layers above the
+// disk layer holds it. The read lock must be held.
+func (tree *layerTree) lookupDiff(l layer, key uint64, has func(*diffLayer) bool) *diffLayer {
+	var (
+		base  = tree.base.id
+		index = tree.index
+		found *diffLayer
+
+		unindexed, candidates int64 // the number of the layers probed
+		falses                int64 // the number of the candidates not holding the entry
+	)
+	// Probe the layers not indexed yet one by one, they're always on the top as
+	// the layers are indexed in the order of creation.
+	dl, ok := l.(*diffLayer)
+	for ok && dl.id > base && dl.indexed.Load() != index {
+		unindexed++
+		if dl.bloom.Load().contains(key) && has(dl) {
+			found = dl
+			break
+		}
+		dl, ok = dl.parent.(*diffLayer)
+	}
+	// Resolve the candidates located by the index from the nearest one, the
+	// layers are descended to on the way.
+	if found == nil && ok && dl.id > base {
+		var (
+			top   = dl.id
+			cands = index.candidates(key, top)
+		)
+		for {
+			dist, ok := nextCandidate(&cands)
+			if !ok || dist >= top-base {
+				break
+			}
+			if dl = descendLayer(dl, top-dist, base); dl == nil {
+				break
+			}
+			candidates++
+			if dl.bloom.Load().contains(key) && has(dl) {
+				found = dl
+				break
+			}
+			falses++
+		}
+	}
+	if unindexed > 0 {
+		layerLookupUnindexedMeter.Mark(unindexed)
+	}
+	if candidates > 0 {
+		layerLookupCandidateMeter.Mark(candidates)
+	}
+	if falses > 0 {
+		layerLookupFalseMeter.Mark(falses)
+	}
+	return found
+}
+
+// descendLayer returns the ancestor of the given diff layer with the specified
+// state id, nil if it's at or below the disk layer.
+func descendLayer(dl *diffLayer, id uint64, base uint64) *diffLayer {
+	for dl.id > id {
+		parent, ok := dl.parent.(*diffLayer)
+		if !ok || parent.id <= base {
+			return nil
+		}
+		dl = parent
+	}
+	return dl
+}
+
+// lookupAccount returns the layer that is guaranteed to contain the account data
+// corresponding to the specified state root being queried.
+func (tree *layerTree) lookupAccount(accountHash common.Hash, state common.Hash) (layer, error) {
+	l, _, err := tree.lookup(state, bloomAccountKey(accountHash), func(dl *diffLayer) bool {
+		_, ok := dl.states.account(accountHash)
+		return ok
+	})
+	return l, err
+}
+
+// lookupStorage returns the layer that is guaranteed to contain the storage slot
+// data corresponding to the specified state root being queried.
+func (tree *layerTree) lookupStorage(accountHash common.Hash, slotHash common.Hash, state common.Hash) (layer, error) {
+	l, _, err := tree.lookup(state, bloomStorageKey(accountHash, slotHash), func(dl *diffLayer) bool {
+		_, ok := dl.states.storage(accountHash, slotHash)
+		return ok
+	})
+	return l, err
+}
+
+// lookupNode returns the layer that is guaranteed to contain the trie node
+// corresponding to the specified state root being queried, along with its
+// distance from the state.
+func (tree *layerTree) lookupNode(owner common.Hash, path []byte, state common.Hash) (layer, int, error) {
+	return tree.lookup(state, bloomNodeKey(owner, path), func(dl *diffLayer) bool {
+		_, ok := dl.nodes.node(owner, path)
+		return ok
+	})
 }
