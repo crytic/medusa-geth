@@ -20,10 +20,10 @@ import (
 	"net"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/internal/testlog"
-	"github.com/ethereum/go-ethereum/log"
-	"github.com/ethereum/go-ethereum/metrics"
-	"github.com/ethereum/go-ethereum/p2p/enode"
+	"github.com/crytic/medusa-geth/internal/testlog"
+	"github.com/crytic/medusa-geth/log"
+	"github.com/crytic/medusa-geth/metrics"
+	"github.com/crytic/medusa-geth/p2p/enode"
 )
 
 // This test runs v4 and v5 on one shared socket, as a devp2p bootnode would,

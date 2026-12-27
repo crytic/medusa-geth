@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common/mclock"
+	"github.com/crytic/medusa-geth/common/mclock"
 )
 
 const (

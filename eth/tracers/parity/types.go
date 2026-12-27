@@ -17,8 +17,8 @@
 package parity
 
 import (
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/common/hexutil"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/common/hexutil"
 )
 
 // Result contains actual output even when no output family is selected.

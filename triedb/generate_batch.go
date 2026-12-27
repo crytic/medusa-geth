@@ -16,7 +16,7 @@
 
 package triedb
 
-import "github.com/ethereum/go-ethereum/ethdb"
+import "github.com/crytic/medusa-geth/ethdb"
 
 // Bound the memory held by each stream while writing sufficiently large SSTs.
 const trieIngestBatchSize = 8 * 1024 * 1024

@@ -24,8 +24,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/ethdb"
-	"github.com/ethereum/go-ethereum/ethdb/memorydb"
+	"github.com/crytic/medusa-geth/ethdb"
+	"github.com/crytic/medusa-geth/ethdb/memorydb"
 )
 
 func ingestKey(i int) []byte   { return []byte(fmt.Sprintf("key-%04d", i)) }

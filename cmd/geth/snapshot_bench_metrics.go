@@ -22,7 +22,7 @@ import (
 	"time"
 
 	pebblev2 "github.com/cockroachdb/pebble/v2"
-	"github.com/ethereum/go-ethereum/ethdb/pebble"
+	"github.com/crytic/medusa-geth/ethdb/pebble"
 )
 
 type trieBenchmarkMetrics struct {

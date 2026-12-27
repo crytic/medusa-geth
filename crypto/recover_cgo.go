@@ -22,7 +22,7 @@ package crypto
 import (
 	"crypto/ecdsa"
 
-	"github.com/ethereum/go-ethereum/crypto/secp256k1"
+	"github.com/crytic/medusa-geth/crypto/secp256k1"
 )
 
 // Ecrecover returns the uncompressed public key that created the given signature.

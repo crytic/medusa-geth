@@ -25,11 +25,11 @@ import (
 	"os"
 	"slices"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/internal/era"
-	"github.com/ethereum/go-ethereum/internal/era/e2store"
-	"github.com/ethereum/go-ethereum/rlp"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/core/types"
+	"github.com/crytic/medusa-geth/internal/era"
+	"github.com/crytic/medusa-geth/internal/era/e2store"
+	"github.com/crytic/medusa-geth/rlp"
 	"github.com/golang/snappy"
 )
 

@@ -28,8 +28,8 @@ import (
 	"github.com/quic-go/quic-go"
 	"golang.org/x/time/rate"
 
-	"github.com/ethereum/go-ethereum/p2p/netutil"
-	p2pquic "github.com/ethereum/go-ethereum/p2p/quic"
+	"github.com/crytic/medusa-geth/p2p/netutil"
+	p2pquic "github.com/crytic/medusa-geth/p2p/quic"
 )
 
 // quicListener implements an acceptor for QUIC connections.

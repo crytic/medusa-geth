@@ -21,8 +21,8 @@ import (
 	"math/big"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/core/txpool"
-	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/crytic/medusa-geth/core/txpool"
+	"github.com/crytic/medusa-geth/crypto"
 	"github.com/holiman/uint256"
 )
 

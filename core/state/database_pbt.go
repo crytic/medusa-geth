@@ -17,9 +17,9 @@
 package state
 
 import (
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/trie/pbt"
-	"github.com/ethereum/go-ethereum/triedb"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/trie/pbt"
+	"github.com/crytic/medusa-geth/triedb"
 )
 
 // PBTDatabase is an implementation of Database interface for the EIP-8297

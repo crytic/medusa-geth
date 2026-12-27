@@ -22,7 +22,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/internal/cp"
+	"github.com/crytic/medusa-geth/internal/cp"
 )
 
 // These tests are 'smoke tests' for the account related

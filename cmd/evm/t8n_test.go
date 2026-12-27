@@ -29,13 +29,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/cmd/evm/internal/t8ntool"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core"
-	"github.com/ethereum/go-ethereum/core/rawdb"
-	"github.com/ethereum/go-ethereum/internal/cmdtest"
-	"github.com/ethereum/go-ethereum/internal/reexec"
-	"github.com/ethereum/go-ethereum/tests"
+	"github.com/crytic/medusa-geth/cmd/evm/internal/t8ntool"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/core"
+	"github.com/crytic/medusa-geth/core/rawdb"
+	"github.com/crytic/medusa-geth/internal/cmdtest"
+	"github.com/crytic/medusa-geth/internal/reexec"
+	"github.com/crytic/medusa-geth/tests"
 )
 
 func TestMain(m *testing.M) {

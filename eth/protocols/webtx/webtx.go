@@ -20,13 +20,13 @@ import (
 	"errors"
 	"time"
 
-	"github.com/ethereum/go-ethereum/core"
-	"github.com/ethereum/go-ethereum/core/txpool"
-	"github.com/ethereum/go-ethereum/core/txpool/blobpool"
-	"github.com/ethereum/go-ethereum/core/txpool/legacypool"
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/p2p"
-	"github.com/ethereum/go-ethereum/rlp"
+	"github.com/crytic/medusa-geth/core"
+	"github.com/crytic/medusa-geth/core/txpool"
+	"github.com/crytic/medusa-geth/core/txpool/blobpool"
+	"github.com/crytic/medusa-geth/core/txpool/legacypool"
+	"github.com/crytic/medusa-geth/core/types"
+	"github.com/crytic/medusa-geth/p2p"
+	"github.com/crytic/medusa-geth/rlp"
 )
 
 // The browser tx-submission subprotocol lets anonymous browser peers submit

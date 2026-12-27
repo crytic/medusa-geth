@@ -23,7 +23,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/crytic/medusa-geth/crypto"
 )
 
 // The test vectors come from ethereum/lean-sphincs at commit 27c690a:

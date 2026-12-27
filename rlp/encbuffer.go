@@ -23,7 +23,7 @@ import (
 	"reflect"
 	"sync"
 
-	"github.com/ethereum/go-ethereum/common/math"
+	"github.com/crytic/medusa-geth/common/math"
 	"github.com/holiman/uint256"
 )
 

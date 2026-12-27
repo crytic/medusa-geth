@@ -20,8 +20,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/ethereum/go-ethereum/beacon/merkle"
-	"github.com/ethereum/go-ethereum/common"
+	"github.com/crytic/medusa-geth/beacon/merkle"
+	"github.com/crytic/medusa-geth/common"
 
 	// beacon chain forks
 	"github.com/attestantio/go-eth2-client/spec/capella"

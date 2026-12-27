@@ -23,7 +23,7 @@ import (
 	"hash/maphash"
 	"sync/atomic"
 
-	"github.com/ethereum/go-ethereum/common"
+	"github.com/crytic/medusa-geth/common"
 )
 
 const (

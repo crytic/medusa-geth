@@ -19,7 +19,7 @@
 
 package metrics
 
-import "github.com/ethereum/go-ethereum/log"
+import "github.com/crytic/medusa-geth/log"
 
 // ReadCPUStats retrieves the current CPU stats.
 func ReadCPUStats(stats *CPUStats) {

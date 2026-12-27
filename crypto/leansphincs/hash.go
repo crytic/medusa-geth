@@ -20,7 +20,7 @@ import (
 	"crypto/sha3"
 	"encoding/binary"
 
-	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/crytic/medusa-geth/crypto"
 )
 
 // n is the byte length of a hash value, a Merkle node and the public seed P.

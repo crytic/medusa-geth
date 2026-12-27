@@ -26,8 +26,8 @@ import (
 	"net"
 	"time"
 
-	"github.com/ethereum/go-ethereum/p2p/enode"
-	"github.com/ethereum/go-ethereum/rlp"
+	"github.com/crytic/medusa-geth/p2p/enode"
+	"github.com/crytic/medusa-geth/rlp"
 	"github.com/golang/snappy"
 	"github.com/quic-go/quic-go"
 	"github.com/quic-go/webtransport-go"

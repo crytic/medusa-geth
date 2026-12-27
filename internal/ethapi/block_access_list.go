@@ -19,10 +19,10 @@ package ethapi
 import (
 	"context"
 
-	"github.com/ethereum/go-ethereum/core/history"
-	"github.com/ethereum/go-ethereum/core/rawdb"
-	"github.com/ethereum/go-ethereum/core/types/bal"
-	"github.com/ethereum/go-ethereum/rpc"
+	"github.com/crytic/medusa-geth/core/history"
+	"github.com/crytic/medusa-geth/core/rawdb"
+	"github.com/crytic/medusa-geth/core/types/bal"
+	"github.com/crytic/medusa-geth/rpc"
 )
 
 // GetBlockAccessList returns the block access list for the given block.

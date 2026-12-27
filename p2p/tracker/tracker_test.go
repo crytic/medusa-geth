@@ -20,8 +20,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/metrics"
-	"github.com/ethereum/go-ethereum/p2p"
+	"github.com/crytic/medusa-geth/metrics"
+	"github.com/crytic/medusa-geth/p2p"
 )
 
 // TestCleanAfterStop verifies that the clean method does not crash when called

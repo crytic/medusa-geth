@@ -23,10 +23,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/internal/era/execdb"
-	"github.com/ethereum/go-ethereum/internal/era/onedb"
-	"github.com/ethereum/go-ethereum/rlp"
+	"github.com/crytic/medusa-geth/core/types"
+	"github.com/crytic/medusa-geth/internal/era/execdb"
+	"github.com/crytic/medusa-geth/internal/era/onedb"
+	"github.com/crytic/medusa-geth/rlp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

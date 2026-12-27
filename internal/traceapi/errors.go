@@ -20,13 +20,13 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/ethereum/go-ethereum/core"
-	"github.com/ethereum/go-ethereum/core/history"
-	"github.com/ethereum/go-ethereum/core/vm"
-	"github.com/ethereum/go-ethereum/internal/ethapi"
-	"github.com/ethereum/go-ethereum/rpc"
-	"github.com/ethereum/go-ethereum/trie"
-	"github.com/ethereum/go-ethereum/triedb/database"
+	"github.com/crytic/medusa-geth/core"
+	"github.com/crytic/medusa-geth/core/history"
+	"github.com/crytic/medusa-geth/core/vm"
+	"github.com/crytic/medusa-geth/internal/ethapi"
+	"github.com/crytic/medusa-geth/rpc"
+	"github.com/crytic/medusa-geth/trie"
+	"github.com/crytic/medusa-geth/triedb/database"
 )
 
 const (

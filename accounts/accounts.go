@@ -21,11 +21,11 @@ import (
 	"fmt"
 	"math/big"
 
-	"github.com/ethereum/go-ethereum"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/crypto/keccak"
-	"github.com/ethereum/go-ethereum/event"
+	"github.com/crytic/medusa-geth"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/core/types"
+	"github.com/crytic/medusa-geth/crypto/keccak"
+	"github.com/crytic/medusa-geth/event"
 )
 
 // Account represents an Ethereum account located at a specific location defined

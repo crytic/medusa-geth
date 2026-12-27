@@ -2,8 +2,8 @@
 
 package bal
 
-import "github.com/ethereum/go-ethereum/common"
-import "github.com/ethereum/go-ethereum/rlp"
+import "github.com/crytic/medusa-geth/common"
+import "github.com/crytic/medusa-geth/rlp"
 import "github.com/holiman/uint256"
 import "io"
 

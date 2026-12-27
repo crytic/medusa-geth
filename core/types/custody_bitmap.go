@@ -21,8 +21,8 @@ import (
 	"math/bits"
 	"math/rand"
 
-	"github.com/ethereum/go-ethereum/common/hexutil"
-	"github.com/ethereum/go-ethereum/crypto/kzg4844"
+	"github.com/crytic/medusa-geth/common/hexutil"
+	"github.com/crytic/medusa-geth/crypto/kzg4844"
 )
 
 // CustodyBitmap is a bitmap to represent which custody index to store (little endian).

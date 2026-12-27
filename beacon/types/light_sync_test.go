@@ -22,9 +22,9 @@ import (
 	"math/bits"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/beacon/merkle"
-	"github.com/ethereum/go-ethereum/beacon/params"
-	"github.com/ethereum/go-ethereum/common"
+	"github.com/crytic/medusa-geth/beacon/merkle"
+	"github.com/crytic/medusa-geth/beacon/params"
+	"github.com/crytic/medusa-geth/common"
 )
 
 // testTree is a binary Merkle tree whose leaves are deterministic filler, except

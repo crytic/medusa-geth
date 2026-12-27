@@ -25,12 +25,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/p2p/enode"
-	"github.com/ethereum/go-ethereum/p2p/enr"
-	"github.com/ethereum/go-ethereum/p2p/netutil"
-	p2pquic "github.com/ethereum/go-ethereum/p2p/quic"
-	"github.com/ethereum/go-ethereum/rlp"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/p2p/enode"
+	"github.com/crytic/medusa-geth/p2p/enr"
+	"github.com/crytic/medusa-geth/p2p/netutil"
+	p2pquic "github.com/crytic/medusa-geth/p2p/quic"
+	"github.com/crytic/medusa-geth/rlp"
 )
 
 // quicTransport is the transport for connections carried over a QUIC stream.

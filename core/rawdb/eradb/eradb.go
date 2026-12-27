@@ -25,12 +25,12 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/ethereum/go-ethereum/common/lru"
-	"github.com/ethereum/go-ethereum/internal/era"
-	"github.com/ethereum/go-ethereum/internal/era/execdb"
-	"github.com/ethereum/go-ethereum/internal/era/onedb"
-	"github.com/ethereum/go-ethereum/log"
-	"github.com/ethereum/go-ethereum/rlp"
+	"github.com/crytic/medusa-geth/common/lru"
+	"github.com/crytic/medusa-geth/internal/era"
+	"github.com/crytic/medusa-geth/internal/era/execdb"
+	"github.com/crytic/medusa-geth/internal/era/onedb"
+	"github.com/crytic/medusa-geth/log"
+	"github.com/crytic/medusa-geth/rlp"
 )
 
 const openFileLimit = 64

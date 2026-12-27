@@ -20,10 +20,10 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/common/hexutil"
-	"github.com/ethereum/go-ethereum/core/rawdb"
-	corestate "github.com/ethereum/go-ethereum/core/state"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/common/hexutil"
+	"github.com/crytic/medusa-geth/core/rawdb"
+	corestate "github.com/crytic/medusa-geth/core/state"
 )
 
 func TestBuildCapabilities(t *testing.T) {

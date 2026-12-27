@@ -28,13 +28,13 @@ import (
 	"testing/quick"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common/mclock"
-	"github.com/ethereum/go-ethereum/crypto"
-	"github.com/ethereum/go-ethereum/internal/testlog"
-	"github.com/ethereum/go-ethereum/log"
-	"github.com/ethereum/go-ethereum/p2p/enode"
-	"github.com/ethereum/go-ethereum/p2p/enr"
-	"github.com/ethereum/go-ethereum/p2p/netutil"
+	"github.com/crytic/medusa-geth/common/mclock"
+	"github.com/crytic/medusa-geth/crypto"
+	"github.com/crytic/medusa-geth/internal/testlog"
+	"github.com/crytic/medusa-geth/log"
+	"github.com/crytic/medusa-geth/p2p/enode"
+	"github.com/crytic/medusa-geth/p2p/enr"
+	"github.com/crytic/medusa-geth/p2p/netutil"
 )
 
 func TestTable_pingReplace(t *testing.T) {
@@ -552,7 +552,7 @@ func TestSetFallbackNodes_DNSHostname(t *testing.T) {
 }
 
 // This test checks that waitForNodes does not block addFoundNode.
-// See https://github.com/ethereum/go-ethereum/issues/34881.
+// See https://github.com/crytic/medusa-geth/issues/34881.
 func TestTable_waitForNodesLocking(t *testing.T) {
 	transport := newPingRecorder()
 	tab, db := newTestTable(transport, Config{})
@@ -592,7 +592,7 @@ func TestTable_waitForNodesLocking(t *testing.T) {
 
 // This test checks that canceling waitForNodes while it waits for Table.mutex does
 // not leave a subscription that blocks nodeFeed senders holding the mutex.
-// See https://github.com/ethereum/go-ethereum/issues/35976.
+// See https://github.com/crytic/medusa-geth/issues/35976.
 func TestTable_waitForNodesCancelWhileLocked(t *testing.T) {
 	tab, db := newTestTable(newPingRecorder(), Config{})
 	defer db.Close()

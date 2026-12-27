@@ -17,9 +17,9 @@
 package ethtest
 
 import (
-	"github.com/ethereum/go-ethereum/eth/protocols/eth"
-	"github.com/ethereum/go-ethereum/p2p"
-	"github.com/ethereum/go-ethereum/rlp"
+	"github.com/crytic/medusa-geth/eth/protocols/eth"
+	"github.com/crytic/medusa-geth/p2p"
+	"github.com/crytic/medusa-geth/rlp"
 )
 
 // Unexported devp2p message codes from p2p/peer.go.

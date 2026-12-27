@@ -28,7 +28,7 @@ import (
 	"testing/quick"
 
 	"github.com/davecgh/go-spew/spew"
-	"github.com/ethereum/go-ethereum/metrics"
+	"github.com/crytic/medusa-geth/metrics"
 	"github.com/stretchr/testify/require"
 )
 

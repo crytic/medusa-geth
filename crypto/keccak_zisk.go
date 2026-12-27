@@ -20,7 +20,7 @@ package crypto
 
 import (
 	"github.com/0xPolygonHermez/zisk/ziskasm/lang/go"
-	"github.com/ethereum/go-ethereum/common"
+	"github.com/crytic/medusa-geth/common"
 )
 
 // ziskKeccakState implements KeccakState by buffering the input.

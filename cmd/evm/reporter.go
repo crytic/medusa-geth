@@ -27,10 +27,10 @@ import (
 	"os"
 	"sync"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/state"
-	"github.com/ethereum/go-ethereum/log"
-	"github.com/ethereum/go-ethereum/tests"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/core/state"
+	"github.com/crytic/medusa-geth/log"
+	"github.com/crytic/medusa-geth/tests"
 	"github.com/urfave/cli/v2"
 )
 

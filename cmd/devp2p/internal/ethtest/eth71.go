@@ -20,9 +20,9 @@ import (
 	"fmt"
 	"math/rand"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/eth/protocols/eth"
-	"github.com/ethereum/go-ethereum/internal/utesting"
+	"github.com/crytic/medusa-geth/common"
+	"github.com/crytic/medusa-geth/eth/protocols/eth"
+	"github.com/crytic/medusa-geth/internal/utesting"
 )
 
 // Eth/71 (EIP-8159) adds BAL exchange to the eth protocol:

@@ -21,8 +21,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/ethdb"
-	"github.com/ethereum/go-ethereum/internal/testrand"
+	"github.com/crytic/medusa-geth/ethdb"
+	"github.com/crytic/medusa-geth/internal/testrand"
 )
 
 // TailGroup is the tail group used by tables created in this test suite. The

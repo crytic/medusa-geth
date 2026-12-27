@@ -26,21 +26,21 @@ import (
 	"runtime"
 	"slices"
 
-	"github.com/ethereum/go-ethereum/cmd/evm/internal/t8ntool"
-	"github.com/ethereum/go-ethereum/core/state"
-	"github.com/ethereum/go-ethereum/core/tracing"
-	"github.com/ethereum/go-ethereum/eth/tracers/logger"
-	"github.com/ethereum/go-ethereum/internal/debug"
-	"github.com/ethereum/go-ethereum/internal/flags"
-	"github.com/ethereum/go-ethereum/params"
-	"github.com/ethereum/go-ethereum/tests"
+	"github.com/crytic/medusa-geth/cmd/evm/internal/t8ntool"
+	"github.com/crytic/medusa-geth/core/state"
+	"github.com/crytic/medusa-geth/core/tracing"
+	"github.com/crytic/medusa-geth/eth/tracers/logger"
+	"github.com/crytic/medusa-geth/internal/debug"
+	"github.com/crytic/medusa-geth/internal/flags"
+	"github.com/crytic/medusa-geth/params"
+	"github.com/crytic/medusa-geth/tests"
 	"github.com/urfave/cli/v2"
 	"golang.org/x/sync/errgroup"
 
 	// Force-load the tracer engines to trigger registration
-	_ "github.com/ethereum/go-ethereum/eth/tracers/js"
-	_ "github.com/ethereum/go-ethereum/eth/tracers/native"
-	_ "github.com/ethereum/go-ethereum/eth/tracers/parity"
+	_ "github.com/crytic/medusa-geth/eth/tracers/js"
+	_ "github.com/crytic/medusa-geth/eth/tracers/native"
+	_ "github.com/crytic/medusa-geth/eth/tracers/parity"
 )
 
 // Some other nice-to-haves:

@@ -19,7 +19,7 @@ package evm
 import (
 	"testing"
 
-	"github.com/ethereum/go-ethereum/core/vm"
+	"github.com/crytic/medusa-geth/core/vm"
 )
 
 // head encodes the gas and calldata prefix consumed by splitInput.
