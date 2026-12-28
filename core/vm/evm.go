@@ -277,6 +277,13 @@ func isSystemCall(caller common.Address) bool {
 // the necessary steps to create accounts and reverses the state in case of an
 // execution error or failed value transfer.
 func (evm *EVM) Call(caller common.Address, addr common.Address, input []byte, gas GasBudget, value *uint256.Int) (ret []byte, result GasBudget, err error) {
+	// The original call determines system privileges. A caller selected by a
+	// test hook must still pay for an ordinary value transfer.
+	syscall := isSystemCall(caller)
+	// Resolve the effective caller before tracing, checking funds or transferring value.
+	if evm.Config.ConfigExtensions != nil && evm.Config.CallCallerOverride != nil {
+		caller = evm.Config.CallCallerOverride(CallCallerOverrideContext{Depth: evm.depth, From: caller, To: addr})
+	}
 	// Capture the tracer start/end events in debug mode
 	if evm.Config.Tracer != nil {
 		evm.captureBegin(evm.depth, CALL, caller, addr, input, gas, value.ToBig())
@@ -288,7 +295,6 @@ func (evm *EVM) Call(caller common.Address, addr common.Address, input []byte, g
 	if evm.depth > int(params.CallCreateDepth) {
 		return nil, gas, ErrDepth
 	}
-	syscall := isSystemCall(caller)
 
 	// Fail if we're trying to transfer more than the available balance.
 	if !syscall && !value.IsZero() && !evm.Context.CanTransfer(evm.StateDB, caller, value) {
@@ -320,7 +326,7 @@ func (evm *EVM) Call(caller common.Address, addr common.Address, input []byte, g
 		} else {
 			// The contract is a scoped environment for this execution context only.
 			contract := NewContract(caller, addr, value, gas, evm.jumpDests)
-			contract.IsSystemCall = isSystemCall(caller)
+			contract.IsSystemCall = syscall
 			contract.SetCallCode(evm.resolveCodeHash(addr), code)
 			ret, err = evm.Run(contract, input, false)
 			gas = contract.Gas

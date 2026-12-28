@@ -10,6 +10,10 @@ import (
 // ConfigExtensions defines extended properties to be inherited by the Config.
 // Note: Ensure any values which are added here and were not set do not change default EVM behaviour.
 type ConfigExtensions struct {
+	// CallCallerOverride selects the caller and value payer before CALL starts.
+	// If unset, every frame uses the original caller.
+	CallCallerOverride CallCallerOverrideFunc
+
 	// OverrideCodeSizeCheck indicates whether code size checks should be disabled.
 	OverrideCodeSizeCheck bool
 
@@ -20,6 +24,19 @@ type ConfigExtensions struct {
 	// deployed. This allows for deterministic deployments of contracts.
 	ContractAddressOverrides map[common.Hash]common.Address
 }
+
+// CallCallerOverrideContext identifies a CALL before its caller is used for
+// tracing, balance checks, value transfer, and child-frame construction.
+type CallCallerOverrideContext struct {
+	Depth int
+	From  common.Address
+	To    common.Address
+}
+
+// CallCallerOverrideFunc can replace the caller used by a CALL. The returned
+// address becomes both the child frame's caller and the source of any value
+// transfer.
+type CallCallerOverrideFunc func(CallCallerOverrideContext) common.Address
 
 // codeSizeCheckDisabled keeps a nil extension equivalent to upstream defaults.
 func (c Config) codeSizeCheckDisabled() bool {
