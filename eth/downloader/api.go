@@ -21,7 +21,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/crytic/medusa-geth"
+	ethereum "github.com/crytic/medusa-geth"
 	"github.com/crytic/medusa-geth/core"
 	"github.com/crytic/medusa-geth/rpc"
 )

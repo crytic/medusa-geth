@@ -25,7 +25,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/crytic/medusa-geth"
+	ethereum "github.com/crytic/medusa-geth"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/core/rawdb"
 	"github.com/crytic/medusa-geth/core/state/snapshot"

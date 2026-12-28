@@ -26,7 +26,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/crytic/medusa-geth/accounts"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/common/hexutil"
@@ -48,6 +47,7 @@ import (
 	"github.com/crytic/medusa-geth/params"
 	"github.com/crytic/medusa-geth/rlp"
 	"github.com/crytic/medusa-geth/rpc"
+	"github.com/davecgh/go-spew/spew"
 )
 
 // estimateGasErrorRatio is the amount of overestimation eth_estimateGas is

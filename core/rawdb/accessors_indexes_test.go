@@ -21,12 +21,12 @@ import (
 	"math/big"
 	"testing"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/core/types"
 	"github.com/crytic/medusa-geth/ethdb"
 	"github.com/crytic/medusa-geth/internal/blocktest"
 	"github.com/crytic/medusa-geth/rlp"
+	"github.com/davecgh/go-spew/spew"
 	"github.com/holiman/uint256"
 )
 

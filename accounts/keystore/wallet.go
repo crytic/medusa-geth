@@ -19,7 +19,7 @@ package keystore
 import (
 	"math/big"
 
-	"github.com/crytic/medusa-geth"
+	ethereum "github.com/crytic/medusa-geth"
 	"github.com/crytic/medusa-geth/accounts"
 	"github.com/crytic/medusa-geth/core/types"
 	"github.com/crytic/medusa-geth/crypto"

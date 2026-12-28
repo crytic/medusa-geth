@@ -24,7 +24,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/crytic/medusa-geth"
+	ethereum "github.com/crytic/medusa-geth"
 
 	"github.com/crytic/medusa-geth/accounts/abi"
 	"github.com/crytic/medusa-geth/common"

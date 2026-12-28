@@ -28,11 +28,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/crytic/medusa-geth/crypto"
 	"github.com/crytic/medusa-geth/crypto/ecies"
 	"github.com/crytic/medusa-geth/p2p/pipes"
 	"github.com/crytic/medusa-geth/rlp"
+	"github.com/davecgh/go-spew/spew"
 	"github.com/stretchr/testify/assert"
 )
 

@@ -26,7 +26,7 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/crytic/medusa-geth"
+	ethereum "github.com/crytic/medusa-geth"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/common/hexutil"
 	"github.com/crytic/medusa-geth/core/types"

@@ -27,10 +27,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/crytic/medusa-geth/accounts"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/internal/cp"
+	"github.com/davecgh/go-spew/spew"
 )
 
 var (

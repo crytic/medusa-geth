@@ -27,7 +27,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/consensus/beacon"
 	"github.com/crytic/medusa-geth/consensus/ethash"
@@ -43,6 +42,7 @@ import (
 	"github.com/crytic/medusa-geth/params"
 	"github.com/crytic/medusa-geth/rpc"
 	"github.com/crytic/medusa-geth/triedb"
+	"github.com/davecgh/go-spew/spew"
 	"github.com/holiman/uint256"
 	"github.com/stretchr/testify/assert"
 )

@@ -879,11 +879,12 @@ func (st *stateTransition) executeCreate(rules params.Rules, value *uint256.Int)
 	st.traceBudgetChange(prior, tracing.GasChangeTxGasForwarded)
 
 	ret, _, result, vmerr := st.evm.Create(msg.From, msg.Data, child, value)
+	frameErr := st.evm.FrameGasError(vmerr)
 	st.gasRemaining.Absorb(result, st.evm.Config.Tracer)
 
 	// If the contract creation failed (e.g. the initcode reverted or halted),
 	// refill the account-creation state gas charged at runtime.
-	if rules.IsAmsterdam && chargedCreation && vmerr != nil {
+	if rules.IsAmsterdam && chargedCreation && frameErr != nil {
 		prior = st.gasRemaining
 		st.gasRemaining.RefundState(params.AccountCreationSize * st.evm.Context.CostPerStateByte)
 		st.traceBudgetChange(prior, tracing.GasChangeRefundAccountCreation)
@@ -893,7 +894,7 @@ func (st *stateTransition) executeCreate(rules params.Rules, value *uint256.Int)
 	// its gas left, but the refill above repays the execution gas the charge
 	// originally borrowed, and on a halt that repayment must be burned as
 	// well. The state dimension is left untouched.
-	if rules.IsAmsterdam && vmerr != nil && vmerr != vm.ErrExecutionReverted {
+	if rules.IsAmsterdam && frameErr != nil && frameErr != vm.ErrExecutionReverted {
 		prior = st.gasRemaining
 		st.gasRemaining.DrainExecution()
 		st.traceBudgetChange(prior, tracing.GasChangeCallFailedExecution)
@@ -936,11 +937,12 @@ func (st *stateTransition) executeCall(rules params.Rules, value *uint256.Int) (
 	st.traceBudgetChange(prior, tracing.GasChangeTxGasForwarded)
 
 	ret, result, vmerr := st.evm.Call(msg.From, st.to(), msg.Data, child, value)
+	frameErr := st.evm.FrameGasError(vmerr)
 	st.gasRemaining.Absorb(result, st.evm.Config.Tracer)
 
 	// If the call frame reverts or halts exceptionally, the charged state-gas
 	// is refilled back to the state reservoir in Amsterdam.
-	if rules.IsAmsterdam && vmerr != nil && !value.IsZero() && st.evm.StateDB.Empty(st.to()) {
+	if rules.IsAmsterdam && frameErr != nil && !value.IsZero() && st.evm.StateDB.Empty(st.to()) {
 		prior = st.gasRemaining
 		st.gasRemaining.RefundState(params.AccountCreationSize * st.evm.Context.CostPerStateByte)
 		st.traceBudgetChange(prior, tracing.GasChangeRefundAccountCreation)
@@ -950,7 +952,7 @@ func (st *stateTransition) executeCall(rules params.Rules, value *uint256.Int) (
 	// its gas left, but the refill above repays the execution gas the charge
 	// originally borrowed, and on a halt that repayment must be burned as
 	// well.
-	if rules.IsAmsterdam && vmerr != nil && vmerr != vm.ErrExecutionReverted {
+	if rules.IsAmsterdam && frameErr != nil && frameErr != vm.ErrExecutionReverted {
 		prior = st.gasRemaining
 		st.gasRemaining.DrainExecution()
 		st.traceBudgetChange(prior, tracing.GasChangeCallFailedExecution)

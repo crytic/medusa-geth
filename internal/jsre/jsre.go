@@ -27,8 +27,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/dop251/goja"
 	"github.com/crytic/medusa-geth/common"
+	"github.com/dop251/goja"
 )
 
 // JSRE is a JS runtime environment embedding the goja interpreter.

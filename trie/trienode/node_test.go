@@ -24,10 +24,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/crypto"
 	"github.com/crytic/medusa-geth/internal/testrand"
+	"github.com/davecgh/go-spew/spew"
 )
 
 func makeTestSet(owner common.Hash, n int, paths [][]byte) *NodeSet {

@@ -20,8 +20,8 @@ import (
 	"fmt"
 	"testing"
 
-	dcred_secp256k1 "github.com/decred/dcrd/dcrec/secp256k1/v4"
 	"github.com/crytic/medusa-geth/crypto/secp256k1"
+	dcred_secp256k1 "github.com/decred/dcrd/dcrec/secp256k1/v4"
 )
 
 func TestFuzzer(t *testing.T) {

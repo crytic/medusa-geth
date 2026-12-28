@@ -24,12 +24,12 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/dop251/goja"
 	"github.com/crytic/medusa-geth/core/tracing"
 	"github.com/crytic/medusa-geth/core/types"
 	"github.com/crytic/medusa-geth/eth/tracers"
 	"github.com/crytic/medusa-geth/eth/tracers/internal"
 	"github.com/crytic/medusa-geth/params"
+	"github.com/dop251/goja"
 	"github.com/holiman/uint256"
 
 	"github.com/crytic/medusa-geth/common"

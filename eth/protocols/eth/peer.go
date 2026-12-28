@@ -25,7 +25,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/core/types"
 	"github.com/crytic/medusa-geth/crypto/kzg4844"
@@ -33,6 +32,7 @@ import (
 	"github.com/crytic/medusa-geth/p2p/tracker"
 	"github.com/crytic/medusa-geth/params"
 	"github.com/crytic/medusa-geth/rlp"
+	mapset "github.com/deckarep/golang-set/v2"
 )
 
 const (

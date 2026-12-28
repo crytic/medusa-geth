@@ -30,7 +30,6 @@ import (
 	"testing"
 	"testing/quick"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/core/rawdb"
 	"github.com/crytic/medusa-geth/core/types"
@@ -40,6 +39,7 @@ import (
 	"github.com/crytic/medusa-geth/internal/testrand"
 	"github.com/crytic/medusa-geth/rlp"
 	"github.com/crytic/medusa-geth/trie/trienode"
+	"github.com/davecgh/go-spew/spew"
 	"github.com/holiman/uint256"
 )
 

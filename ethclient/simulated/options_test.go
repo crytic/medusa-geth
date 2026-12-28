@@ -22,7 +22,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/crytic/medusa-geth"
+	ethereum "github.com/crytic/medusa-geth"
 	"github.com/crytic/medusa-geth/core"
 	"github.com/crytic/medusa-geth/core/types"
 	"github.com/crytic/medusa-geth/params"

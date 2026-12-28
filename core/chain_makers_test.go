@@ -22,7 +22,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/consensus/beacon"
 	"github.com/crytic/medusa-geth/consensus/ethash"
@@ -31,6 +30,7 @@ import (
 	"github.com/crytic/medusa-geth/crypto"
 	"github.com/crytic/medusa-geth/params"
 	"github.com/crytic/medusa-geth/triedb"
+	"github.com/davecgh/go-spew/spew"
 )
 
 func TestGeneratePOSChain(t *testing.T) {

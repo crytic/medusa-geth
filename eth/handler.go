@@ -28,7 +28,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/dchest/siphash"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/core"
 	"github.com/crytic/medusa-geth/core/rawdb"
@@ -50,6 +49,7 @@ import (
 	"github.com/crytic/medusa-geth/p2p"
 	"github.com/crytic/medusa-geth/p2p/enode"
 	"github.com/crytic/medusa-geth/params"
+	"github.com/dchest/siphash"
 )
 
 const (

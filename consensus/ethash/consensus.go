@@ -22,7 +22,6 @@ import (
 	"math/big"
 	"time"
 
-	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/consensus"
 	"github.com/crytic/medusa-geth/consensus/misc"
@@ -33,6 +32,7 @@ import (
 	"github.com/crytic/medusa-geth/crypto/keccak"
 	"github.com/crytic/medusa-geth/params"
 	"github.com/crytic/medusa-geth/rlp"
+	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/holiman/uint256"
 )
 

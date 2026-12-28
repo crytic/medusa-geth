@@ -24,7 +24,6 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/crytic/medusa-geth/core/types"
 	"github.com/crytic/medusa-geth/crypto"
 	"github.com/crytic/medusa-geth/eth/protocols/eth"
@@ -32,6 +31,7 @@ import (
 	"github.com/crytic/medusa-geth/p2p"
 	"github.com/crytic/medusa-geth/p2p/rlpx"
 	"github.com/crytic/medusa-geth/rlp"
+	"github.com/davecgh/go-spew/spew"
 )
 
 var (

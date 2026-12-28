@@ -33,7 +33,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/crytic/medusa-geth"
+	ethereum "github.com/crytic/medusa-geth"
 	"github.com/crytic/medusa-geth/accounts"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/core/types"

@@ -20,10 +20,10 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/crytic/medusa-geth/common/hexutil"
 	"github.com/crytic/medusa-geth/p2p/enode"
 	"github.com/crytic/medusa-geth/p2p/enr"
+	"github.com/davecgh/go-spew/spew"
 )
 
 func TestParseRoot(t *testing.T) {

@@ -33,7 +33,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/consensus"
 	"github.com/crytic/medusa-geth/consensus/beacon"
@@ -50,6 +49,7 @@ import (
 	"github.com/crytic/medusa-geth/ethdb/pebble"
 	"github.com/crytic/medusa-geth/params"
 	"github.com/crytic/medusa-geth/trie"
+	"github.com/davecgh/go-spew/spew"
 	"github.com/holiman/uint256"
 	"github.com/stretchr/testify/assert"
 )

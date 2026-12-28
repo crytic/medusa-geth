@@ -30,7 +30,6 @@ import (
 	bls12381 "github.com/consensys/gnark-crypto/ecc/bls12-381"
 	"github.com/consensys/gnark-crypto/ecc/bls12-381/fp"
 	"github.com/consensys/gnark-crypto/ecc/bls12-381/fr"
-	patched_big "github.com/ethereum/go-bigmodexpfix/src/math/big"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/common/bitutil"
 	"github.com/crytic/medusa-geth/core/tracing"
@@ -41,6 +40,7 @@ import (
 	"github.com/crytic/medusa-geth/crypto/kzg4844"
 	"github.com/crytic/medusa-geth/crypto/secp256r1"
 	"github.com/crytic/medusa-geth/params"
+	patched_big "github.com/ethereum/go-bigmodexpfix/src/math/big"
 	"github.com/holiman/uint256"
 	"golang.org/x/crypto/ripemd160"
 )

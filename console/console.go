@@ -29,13 +29,13 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/dop251/goja"
 	"github.com/crytic/medusa-geth/console/prompt"
 	"github.com/crytic/medusa-geth/internal/jsre"
 	"github.com/crytic/medusa-geth/internal/jsre/deps"
 	"github.com/crytic/medusa-geth/internal/web3ext"
 	"github.com/crytic/medusa-geth/log"
 	"github.com/crytic/medusa-geth/rpc"
+	"github.com/dop251/goja"
 	"github.com/mattn/go-colorable"
 	"github.com/peterh/liner"
 )

@@ -24,7 +24,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/crytic/medusa-geth"
+	ethereum "github.com/crytic/medusa-geth"
 	"github.com/crytic/medusa-geth/common"
 	"github.com/crytic/medusa-geth/consensus/ethash"
 	"github.com/crytic/medusa-geth/core"

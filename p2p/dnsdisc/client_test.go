@@ -25,7 +25,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/crytic/medusa-geth/common/hexutil"
 	"github.com/crytic/medusa-geth/common/mclock"
 	"github.com/crytic/medusa-geth/crypto"
@@ -33,6 +32,7 @@ import (
 	"github.com/crytic/medusa-geth/log"
 	"github.com/crytic/medusa-geth/p2p/enode"
 	"github.com/crytic/medusa-geth/p2p/enr"
+	"github.com/davecgh/go-spew/spew"
 )
 
 var signingKeyForTesting, _ = crypto.ToECDSA(hexutil.MustDecode("0xdc599867fc513f8f5e2c2c9c489cde5e71362d1d9ec6e693e0de063236ed1240"))
