@@ -675,7 +675,7 @@ func opCreate(pc *uint64, evm *EVM, scope *ScopeContext) ([]byte, error) {
 	// halted exceptionally, or collided); a successful creation consumes it.
 	// This rule is only applied since the Amsterdam, therefore all non-nil vm
 	// error can be interpreted as deployment failure.
-	if creationCharged && suberr != nil {
+	if creationCharged && evm.FrameGasError(suberr) != nil {
 		scope.Contract.refundState(params.AccountCreationSize*evm.Context.CostPerStateByte, evm.Config.Tracer, tracing.GasChangeRefundAccountCreation)
 	}
 	if suberr == ErrExecutionReverted {
@@ -722,7 +722,7 @@ func opCreate2(pc *uint64, evm *EVM, scope *ScopeContext) ([]byte, error) {
 	// halted exceptionally, or collided); a successful creation consumes it.
 	// This rule is only applied since the Amsterdam, therefore all non-nil vm
 	// error can be interpreted as deployment failure.
-	if creationCharged && suberr != nil {
+	if creationCharged && evm.FrameGasError(suberr) != nil {
 		scope.Contract.refundState(params.AccountCreationSize*evm.Context.CostPerStateByte, evm.Config.Tracer, tracing.GasChangeRefundAccountCreation)
 	}
 	if suberr == ErrExecutionReverted {
@@ -772,7 +772,7 @@ func opCall(pc *uint64, evm *EVM, scope *ScopeContext) ([]byte, error) {
 
 	// If the call frame reverts or halts exceptionally, the charged state-gas
 	// is refilled back to the state reservoir in Amsterdam.
-	if evm.chainRules.IsAmsterdam && err != nil && !value.IsZero() && evm.StateDB.Empty(toAddr) {
+	if evm.chainRules.IsAmsterdam && evm.FrameGasError(err) != nil && !value.IsZero() && evm.StateDB.Empty(toAddr) {
 		scope.Contract.refundState(params.AccountCreationSize*evm.Context.CostPerStateByte, evm.Config.Tracer, tracing.GasChangeRefundAccountCreation)
 	}
 	evm.returnData = ret

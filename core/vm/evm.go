@@ -135,6 +135,9 @@ type EVM struct {
 	readOnly   bool   // Whether to throw on stateful modifications
 	returnData []byte // Last CALL's return data for subsequent reuse
 
+	// Only used by Medusa when a callback can change the result seen by Solidity.
+	frameGasErr error
+
 	arena *stackArena
 
 	// forceTableLoop is a test-only switch. The differential test sets it so
@@ -280,8 +283,14 @@ func (evm *EVM) Call(caller common.Address, addr common.Address, input []byte, g
 	// Capture the tracer start/end events in debug mode
 	if evm.Config.Tracer != nil {
 		evm.captureBegin(evm.depth, CALL, caller, addr, input, gas, value.ToBig())
+	}
+	// Early failures may exit before this frame takes its state snapshot.
+	snapshot := -1
+	if evm.Config.Tracer != nil || evm.hasCallFrameResultOverride() {
 		defer func(startGas GasBudget) {
-			evm.captureEnd(evm.depth, startGas, result, ret, err)
+			frame := CallFrameContext{Depth: evm.depth, OpCode: CALL, From: caller, To: addr, Input: input, Gas: startGas}
+			presented := evm.finalizeCallFrame(frame, CallFrameResult{Output: ret, Err: err}, &result, snapshot)
+			ret, err = presented.Output, presented.Err
 		}(gas)
 	}
 	// Fail if we're trying to execute above the call depth limit
@@ -294,7 +303,7 @@ func (evm *EVM) Call(caller common.Address, addr common.Address, input []byte, g
 	if !syscall && !value.IsZero() && !evm.Context.CanTransfer(evm.StateDB, caller, value) {
 		return nil, gas, ErrInsufficientBalance
 	}
-	snapshot := evm.StateDB.Snapshot()
+	snapshot = evm.StateDB.Snapshot()
 	p, isPrecompile := evm.precompile(addr)
 	if !evm.StateDB.Exist(addr) {
 		if !isPrecompile && evm.chainRules.IsEIP158 && value.IsZero() {
@@ -347,8 +356,14 @@ func (evm *EVM) CallCode(caller common.Address, addr common.Address, input []byt
 	// Invoke tracer hooks that signal entering/exiting a call frame
 	if evm.Config.Tracer != nil {
 		evm.captureBegin(evm.depth, CALLCODE, caller, addr, input, gas, value.ToBig())
+	}
+	// Early failures may exit before this frame takes its state snapshot.
+	snapshot := -1
+	if evm.Config.Tracer != nil || evm.hasCallFrameResultOverride() {
 		defer func(startGas GasBudget) {
-			evm.captureEnd(evm.depth, startGas, result, ret, err)
+			frame := CallFrameContext{Depth: evm.depth, OpCode: CALLCODE, From: caller, To: addr, Input: input, Gas: startGas}
+			presented := evm.finalizeCallFrame(frame, CallFrameResult{Output: ret, Err: err}, &result, snapshot)
+			ret, err = presented.Output, presented.Err
 		}(gas)
 	}
 	// Fail if we're trying to execute above the call depth limit
@@ -359,7 +374,7 @@ func (evm *EVM) CallCode(caller common.Address, addr common.Address, input []byt
 	if !evm.Context.CanTransfer(evm.StateDB, caller, value) {
 		return nil, gas, ErrInsufficientBalance
 	}
-	snapshot := evm.StateDB.Snapshot()
+	snapshot = evm.StateDB.Snapshot()
 
 	// It is allowed to call precompiles, even via delegatecall
 	if p, isPrecompile := evm.precompile(addr); isPrecompile {
@@ -392,15 +407,21 @@ func (evm *EVM) DelegateCall(originCaller common.Address, caller common.Address,
 	if evm.Config.Tracer != nil {
 		// DELEGATECALL inherits value from parent call
 		evm.captureBegin(evm.depth, DELEGATECALL, caller, addr, input, gas, value.ToBig())
+	}
+	// Early failures may exit before this frame takes its state snapshot.
+	snapshot := -1
+	if evm.Config.Tracer != nil || evm.hasCallFrameResultOverride() {
 		defer func(startGas GasBudget) {
-			evm.captureEnd(evm.depth, startGas, result, ret, err)
+			frame := CallFrameContext{Depth: evm.depth, OpCode: DELEGATECALL, From: caller, To: addr, Input: input, Gas: startGas}
+			presented := evm.finalizeCallFrame(frame, CallFrameResult{Output: ret, Err: err}, &result, snapshot)
+			ret, err = presented.Output, presented.Err
 		}(gas)
 	}
 	// Fail if we're trying to execute above the call depth limit
 	if evm.depth > int(params.CallCreateDepth) {
 		return nil, gas, ErrDepth
 	}
-	snapshot := evm.StateDB.Snapshot()
+	snapshot = evm.StateDB.Snapshot()
 
 	// It is allowed to call precompiles, even via delegatecall
 	if p, isPrecompile := evm.precompile(addr); isPrecompile {
@@ -429,8 +450,14 @@ func (evm *EVM) StaticCall(caller common.Address, addr common.Address, input []b
 	// Invoke tracer hooks that signal entering/exiting a call frame
 	if evm.Config.Tracer != nil {
 		evm.captureBegin(evm.depth, STATICCALL, caller, addr, input, gas, nil)
+	}
+	// Early failures may exit before this frame takes its state snapshot.
+	snapshot := -1
+	if evm.Config.Tracer != nil || evm.hasCallFrameResultOverride() {
 		defer func(startGas GasBudget) {
-			evm.captureEnd(evm.depth, startGas, result, ret, err)
+			frame := CallFrameContext{Depth: evm.depth, OpCode: STATICCALL, From: caller, To: addr, Input: input, Gas: startGas}
+			presented := evm.finalizeCallFrame(frame, CallFrameResult{Output: ret, Err: err}, &result, snapshot)
+			ret, err = presented.Output, presented.Err
 		}(gas)
 	}
 	// Fail if we're trying to execute above the call depth limit
@@ -442,7 +469,7 @@ func (evm *EVM) StaticCall(caller common.Address, addr common.Address, input []b
 	// after all empty accounts were deleted, so this is not required. However, if we omit this,
 	// then certain tests start failing; stRevertTest/RevertPrecompiledTouchExactOOG.json.
 	// We could change this, but for now it's left for legacy reasons
-	snapshot := evm.StateDB.Snapshot()
+	snapshot = evm.StateDB.Snapshot()
 
 	// We do an AddBalance of zero here, just in order to trigger a touch.
 	// This doesn't matter on Mainnet, where all empties are gone at the time of Byzantium,
@@ -578,8 +605,14 @@ func (evm *EVM) create(caller common.Address, code []byte, gas GasBudget, value 
 	}
 	if evm.Config.Tracer != nil {
 		evm.captureBegin(evm.depth, typ, caller, address, code, gas, value.ToBig())
+	}
+	// Early failures may exit before this frame takes its state snapshot.
+	snapshot := -1
+	if evm.Config.Tracer != nil || evm.hasCallFrameResultOverride() {
 		defer func(startGas GasBudget) {
-			evm.captureEnd(evm.depth, startGas, result, ret, err)
+			frame := CallFrameContext{Depth: evm.depth, OpCode: typ, From: caller, To: address, Input: code, Gas: startGas}
+			presented := evm.finalizeCallFrame(frame, CallFrameResult{Output: ret, Err: err, CreateAddress: createAddress}, &result, snapshot)
+			ret, createAddress, err = presented.Output, presented.CreateAddress, presented.Err
 		}(gas)
 	}
 	if err != nil {
@@ -611,7 +644,7 @@ func (evm *EVM) create(caller common.Address, code []byte, gas GasBudget, value 
 	// Create a new account on the state only if the object was not present.
 	// It might be possible the contract code is deployed to a pre-existent
 	// account with non-zero balance.
-	snapshot := evm.StateDB.Snapshot()
+	snapshot = evm.StateDB.Snapshot()
 	if !evm.StateDB.Exist(address) {
 		evm.StateDB.CreateAccount(address)
 	}
